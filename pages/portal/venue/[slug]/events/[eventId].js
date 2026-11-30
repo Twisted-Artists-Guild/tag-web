@@ -14,6 +14,7 @@ import TagSEO from "@/components/TagSEO"
 import VenueEventForm from "@/components/venues/VenueEventForm"
 import EventHostsPanel from "@/components/venues/EventHostsPanel"
 import EventRecurrencePanel from "@/components/venues/EventRecurrencePanel"
+import EventTicketTypesPanel from "@/components/venues/EventTicketTypesPanel"
 import serverFetch from "@/libs/serverFetch"
 import { authOptions } from "@/pages/api/auth/[...nextauth]"
 import { fetchJsonWithSession } from "@/utils/venue-form"
@@ -34,6 +35,7 @@ export default function VenueEventPage({ venue, event, notice }) {
 			<TagSEO metadataProp={pageMetaData} canonicalSlug={`portal/venue/${venue.slug}/events/${event ? event.id : "new"}`} />
 			<div className="mx-auto max-w-3xl space-y-6">
 				<VenueEventForm key={event ? event.id : "new"} venue={venue} event={event} notice={notice} />
+				{event ? <EventTicketTypesPanel eventId={event.id} eventEnd={String(event.endTime || "").slice(0, 16)} /> : null}
 				{event ? <EventRecurrencePanel eventId={event.id} startTime={event.startTime} /> : null}
 				{event ? <EventHostsPanel eventId={event.id} /> : null}
 			</div>
