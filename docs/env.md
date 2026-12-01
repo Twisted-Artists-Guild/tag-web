@@ -33,7 +33,10 @@ This document lists all environment variables used by the application. **Do not 
 
 ## Azure Communication Services
 - `AZURE_COMMUNICATION_SERVICES_CONNECTION_STRING` — Azure Communication Services connection string
-- `AZURE_COMMUNICATION_SERVICES_SENDER_ADDRESS` — Verified sender address for Azure Communication Email, including NextAuth email sign-in links
+- `AZURE_COMMUNICATION_SERVICES_SENDER_ADDRESS` — Verified sender address for Azure Communication Email, including NextAuth email sign-in links. Ticket confirmation emails (with the QR codes attached) use the same two settings
+- `TICKET_IMAGE_HOSTS` — Optional. Comma-separated extra host names whose pictures may be drawn onto ticket QR codes. Pictures on `*.blob.core.windows.net` are always allowed; any other address is never fetched
+
+The tag-api needs the ticket QR signing key too: `TicketQr__ActiveKeyId` and `TicketQr__Keys__<id>` (see `docs/venue-events-api.md` in tag-api). Never commit it.
 
 ## Miscellaneous
 - `SHIPPOTOKEN` — (purpose TBD)

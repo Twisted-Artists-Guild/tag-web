@@ -21,14 +21,31 @@ const escapeHtml = (value) =>
 		"'": "&#39;",
 	})[character])
 
-export const sendEmail = async (to, subject, text, html, replyTo) => {
+// Attachments are { name, contentType, contentInBase64 }. Used for the ticket QR codes.
+const MAX_ATTACHMENTS = 20
+const isAttachmentList = (value) =>
+	Array.isArray(value) &&
+	value.length <= MAX_ATTACHMENTS &&
+	value.every(
+		(item) =>
+			item &&
+			typeof item.name === "string" &&
+			item.name.trim() &&
+			typeof item.contentType === "string" &&
+			item.contentType.trim() &&
+			typeof item.contentInBase64 === "string" &&
+			item.contentInBase64.length > 0
+	)
+
+export const sendEmail = async (to, subject, text, html, replyTo, attachments) => {
 	if (
 		typeof to !== "string" ||
 		!to.trim() ||
 		typeof subject !== "string" ||
 		typeof text !== "string" ||
 		typeof html !== "string" ||
-		(replyTo !== undefined && typeof replyTo !== "string")
+		(replyTo !== undefined && typeof replyTo !== "string") ||
+		(attachments !== undefined && !isAttachmentList(attachments))
 	) {
 		throw new TypeError("Invalid email message")
 	}
@@ -47,6 +64,7 @@ export const sendEmail = async (to, subject, text, html, replyTo) => {
 			to: [{ address: to.trim(), displayName: "Recipient" }],
 		},
 		...(replyTo && { replyTo: [{ address: replyTo }] }),
+		...(attachments && attachments.length > 0 && { attachments }),
 	}
 
 	let result
