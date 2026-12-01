@@ -2,6 +2,7 @@
 import { BlobServiceClient } from '@azure/storage-blob';
 import serverFetch from '@/libs/serverFetch';
 import { authorizeVenueMediaChange, blobNameFromUrl } from '@/utils/venue-media';
+import { authorizeNewsMediaChange } from '@/utils/news-workflow';
 
 export default async function handler(req, res) {
     if (req.method !== 'POST') return res.status(405).json({ message: 'Method not allowed' });
@@ -19,6 +20,8 @@ export default async function handler(req, res) {
         // Deleting a file from a venue's folder is changing that venue's media: only its owners and staff may.
         const authorization = await authorizeVenueMediaChange({ req, blobNames: [blobName, blobNameFromUrl(imageUrl)], fetchApi: serverFetch });
         if (!authorization.ok) return res.status(authorization.status).json({ message: authorization.error, error: authorization.error });
+        const newsAuthorization = await authorizeNewsMediaChange({ req, blobNames: [blobName, blobNameFromUrl(imageUrl)], fetchApi: serverFetch });
+        if (!newsAuthorization.ok) return res.status(newsAuthorization.status).json({ message: newsAuthorization.error, error: newsAuthorization.error });
 
         const blobServiceClient = BlobServiceClient.fromConnectionString(process.env.AZURE_STORAGE_CONNECTION_STRING);
         const containerClient = blobServiceClient.getContainerClient('tagpictures');

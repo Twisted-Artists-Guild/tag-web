@@ -3,6 +3,7 @@ import formidable from "formidable";
 import fs from "fs";
 import serverFetch from "@/libs/serverFetch";
 import { authorizeVenueMediaChange, getVenueImageMaxBytes, getVenueMediaTarget, validateVenueImage } from "@/utils/venue-media";
+import { authorizeNewsMediaChange, getNewsMediaTarget } from "@/utils/news-workflow";
 
 const SAFE_SEGMENT_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const ALLOWED_PREFIX_RE = /^[A-Za-z0-9/_\-.]*$/;
@@ -185,17 +186,24 @@ export default async function handler(req, res) {
         }
 
         const venueTarget = getVenueMediaTarget(targetPrefix, container);
-        if (venueTarget) {
+        const newsAuthorization = await authorizeNewsMediaChange({ req, blobNames: [targetPrefix, startPrefix], container, fetchApi: serverFetch });
+        if (!newsAuthorization.ok) {
+            await removeTempFile(file);
+            return res.status(newsAuthorization.status).json({ error: newsAuthorization.error });
+        }
+        const newsTarget = getNewsMediaTarget(targetPrefix, container);
+        const imageTarget = venueTarget || newsTarget;
+        if (imageTarget) {
             const problem = validateVenueImage({
                 name: file.originalFilename,
                 type: file.mimetype,
                 size: file.size,
-                folder: venueTarget.folder,
+                folder: imageTarget.folder,
                 header: await readFileHeader(file.filepath),
             });
             if (problem) {
                 await removeTempFile(file);
-                return res.status(file.size > getVenueImageMaxBytes(venueTarget.folder) ? 413 : 400).json({ error: problem });
+                return res.status(file.size > getVenueImageMaxBytes(imageTarget.folder) ? 413 : 400).json({ error: problem });
             }
         }
 
@@ -241,6 +249,7 @@ export default async function handler(req, res) {
             Path: targetPrefix,
             Title: baseName,
             Context: category || null,
+            ...(newsTarget ? { UserID: newsAuthorization.userID } : {}),
             Created: nowIso,
             Updated: nowIso,
         };
@@ -249,13 +258,18 @@ export default async function handler(req, res) {
         let metadataError = null;
         let persistedPictureId = null;
         try {
-            const pictureRes = await fetch(`/api/picture`, {
+            const pictureOptions = {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: { "Content-Type": "application/json", ...(newsTarget ? {
+                    cookie: req.headers.cookie || "",
+                    ...(req.headers.authorization ? { Authorization: req.headers.authorization } : {}),
+                } : {}) },
                 body: JSON.stringify(picturePayload),
-            });
+            };
+            const pictureRes = await (newsTarget ? serverFetch("/picture", pictureOptions) : fetch("/api/picture", pictureOptions));
 
             if (!pictureRes.ok) {
+                if (newsTarget) throw new Error(`News picture metadata create failed (${pictureRes.status}).`);
                 metadataCreated = false;
                 metadataError = `Picture metadata create failed (${pictureRes.status})`;
                 const resolved = await resolvePictureByUrl(normalizedURL);
@@ -265,11 +279,13 @@ export default async function handler(req, res) {
                 persistedPictureId = created?.PictureID || created?.pictureID || null;
             }
         } catch (metadataCreateError) {
+            if (newsTarget) throw metadataCreateError;
             metadataCreated = false;
             metadataError = metadataCreateError?.message || "Picture metadata create failed";
             const resolved = await resolvePictureByUrl(normalizedURL).catch(() => null);
             persistedPictureId = resolved?.PictureID || resolved?.pictureID || null;
         }
+        if (newsTarget && !persistedPictureId) throw new Error("News upload did not return a PictureID.");
 
         const entityContext = resolveEntityContext({ category, entityID, targetPrefix });
         const canSeedGallery = Boolean(entityContext?.scopeEntityID && entityContext?.scopeType && entityContext?.isGalleryPath && persistedPictureId);

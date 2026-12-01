@@ -16,52 +16,7 @@ import TagSEO from "@/components/TagSEO"
 import NewsCard from "@/components/cards/card_news"
 import serverFetch from "@/libs/serverFetch"
 
-const featuredArticles = [
-  {
-    id: "beyond-canvas",
-    title: "Beyond the Canvas: Meet Amina Rodriguez, a Multidisciplinary Storyteller",
-    description:
-      "Amina blends textile, digital collage, and immersive installations to explore identity and memory. We unpack her process, her cooperative mindset, and how shared authorship shapes her latest exhibition.",
-    image: "https://tagstatic.blob.core.windows.net/pexels/pexels-valeriiamiller-3547625-artistpainting.jpg",
-    alt: "Artist painting on a canvas",
-    enableSocial: true,
-  },
-  {
-    id: "member-interviews",
-    title: "What Artists Really Need: Insights from Our Member Interviews",
-    description:
-      "From tools to pricing, our journalists analyzed data from extended interviews with TAG members to uncover what drives artist success-and what platforms must evolve to meet their needs.",
-    image: "https://tagstatic.blob.core.windows.net/pexels/pexels-daiangan-102127-paintpallette.jpg",
-    alt: "Artist's paint palette with brushes",
-  },
-  {
-    id: "art-algorithms",
-    title: "Art & Algorithms: How Creatives Are Hacking AI for Good",
-    description:
-      "We explore how TAG artists are turning generative tech into collaborative tools-from training models on personal portfolios to co-authoring with bots. This isn't automation; it's augmentation.",
-    image: "https://tagstatic.blob.core.windows.net/pexels/pexels-brett-sayles-1340502-artistpaintingmural.jpg",
-    alt: "Artist painting a large mural",
-  },
-  {
-    id: "studio-cooperative",
-    title: "The Studio is the Cooperative: Why Shared Governance Fuels Better Art",
-    description:
-      "A deep dive into how collective decision-making-from stock buybacks to platform features-is rewriting what creative ownership can look like. Hear from members building this new reality.",
-    image: "https://tagstatic.blob.core.windows.net/pexels/pexels-thfotodesign-3253724-artistpaintingmural3.jpg",
-    alt: "Artist working on a large mural in a studio",
-  },
-]
-
-
-function toUniformPlainText(html) {
-  return String(html || "")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-export default function News(props) {
+export default function News({ items, nextCursor, error }) {
   const pageMetaData = {
     title: "TAG News Service",
     description: "Read artist interviews, community stories, and cultural coverage from the News Service.",
@@ -117,51 +72,28 @@ export default function News(props) {
           <h3 className="text-xl font-bold mb-8 text-center text-primary">
             Stories, Spotlights, and News
           </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
-            {/* Featured Articles + Blog Posts Combined */}
-            {[
-              ...featuredArticles.map((item) => ({
-                ...item,
-                id: item.id,
-                url: `/news/${item.id}`,
-                badge: "News",
-                summary: item.description,
-                date: "2026-09-17",
-                authorName: "TAG Editorial",
-                tags: ["Community", "Feature"],
-                image: item.image,
-              })),
-              ...(props.blogs || []).map((blog) => ({
-                id: `blog-${blog.path}`,
-                title: toUniformPlainText(blog.title),
-                summary: blog.byline || blog.summary || "",
-                image: blog.image || "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1200&q=80",
-                badge: "Blog",
-                date: blog.created || blog.date,
-                authorName: blog.author || "TAG Community",
-                tags: Array.isArray(blog.tags) ? blog.tags : ["Blog"],
-                href: `/blogs/${blog.path}`,
-              })),
-            ].map((item) => (
+          {error ? (
+            <p role="alert" className="text-center text-error">{error}</p>
+          ) : items.length === 0 ? (
+            <p className="text-center text-base-content/70">No published news stories are available yet.</p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
+              {items.map((item) => (
               <NewsCard
-                key={item.id}
-                news={{
-                  id: item.id,
-                  title: item.title,
-                  summary: item.summary,
-                  image: item.image,
-                  href: item.href || item.url,
-                  description: item.summary,
-                  date: item.date,
-                  authorName: item.authorName,
-                  tags: item.tags,
-                }}
+                key={item.newsStoryID}
+                news={item}
                 size="md"
                 orientation="vertical"
                 showIdentityGlow={false}
               />
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
+          {!error && nextCursor && (
+            <nav aria-label="News pagination" className="mt-8 text-center">
+              <Link href={`/news?cursor=${nextCursor}`} className="btn btn-outline">Older stories</Link>
+            </nav>
+          )}
         </section>
 
 
@@ -186,30 +118,24 @@ export default function News(props) {
   )
 }
 
-News.getInitialProps = async () => {
-  let blogs = []
-  
-  // Fetch the blog data to display alongside featured articles
-  try {
-    if (process.env.DEBUG === "true") {
-      console.log("News page blog data fetch starting\n /api/blog/")
-    }
-    const res = await serverFetch("/blog/")
-    if (res.ok) {
-      blogs = await res.json()
-    }
-    if (process.env.DEBUG === "true") {
-      console.log(`News page blog data fetched. Count: ${blogs.length}`)
-    }
-  } catch (error) {
-    console.error("An error occurred fetching blog data for news page: ", error)
+export async function getServerSideProps({ query, res }) {
+  const cursor = query.cursor
+  if (cursor !== undefined && (typeof cursor !== "string" || !/^[1-9]\d*$/.test(cursor) || Number(cursor) > 2147483647)) {
+    res.statusCode = 400
+    return { props: { items: [], nextCursor: null, error: "Invalid news page cursor." } }
   }
 
-  return {
-    blogs: blogs || [],
+  try {
+    const response = await serverFetch(`/news?pageSize=20${cursor ? `&cursor=${cursor}` : ""}`)
+    if (!response.ok) throw new Error(`News API returned ${response.status}`)
+    const data = await response.json()
+    if (!Array.isArray(data.items) || (data.nextCursor !== null && (!Number.isInteger(data.nextCursor) || data.nextCursor <= 0))) {
+      throw new Error("News API returned an invalid listing")
+    }
+    return { props: { items: data.items, nextCursor: data.nextCursor, error: null } }
+  } catch (error) {
+    console.error("Failed to load public news stories:", error)
+    res.statusCode = 503
+    return { props: { items: [], nextCursor: null, error: "News is temporarily unavailable. Please try again later." } }
   }
 }
-
-
-
-
