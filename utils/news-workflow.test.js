@@ -139,6 +139,59 @@ test("the news listing matches the blog layout without a newsletter callout and 
   assert.match(render({ items: [], nextCursor: null, error: "News unavailable" }), /role="alert"[^>]*>News unavailable/)
 })
 
+test("publication landing pages link to static About pages with distinct editorial scopes", () => {
+  let seo
+  const mocks = {
+    "next/link": (props) => React.createElement("a", props),
+    "@/components/TagSEO": (props) => { seo = props; return null },
+    "@/components/page-management-panel": () => null,
+    "@/components/cards/card_news": () => null,
+    "@/components/cards/card_blog": () => null,
+    "@/libs/serverFetch": () => assert.fail("Publication content must render without fetching"),
+  }
+  const publications = [
+    {
+      route: "blogs", name: "The Guild Journal", tagline: "Building the future of artist-owned culture.",
+      props: { blogs: [] },
+      sections: ["Our Purpose", "What We Publish", "Editorial Standards", "Who Writes For The Journal"],
+      scope: /The Guild Journal is not an independent news publication\./,
+    },
+    {
+      route: "news", name: "The Arts Record", tagline: "The public record of creative communities.",
+      props: { items: [], nextCursor: null },
+      sections: ["Our Mission", "What We Are Today", "What Makes Us Different", "What We Cover", "Community-Powered Journalism", "Editorial Principles", "Our Vision"],
+      scope: /The Arts Record currently operates as a publishing platform and editorial experiment within Twisted Artists Guild\./,
+    },
+  ]
+  for (const { route, name, tagline, props, sections, scope } of publications) {
+    const { default: Landing } = loadJsx(`../pages/${route}/index.js`, mocks)
+    const { default: About } = loadJsx(`../pages/${route}/about.js`, mocks)
+    const landing = renderToStaticMarkup(React.createElement(Landing, props))
+    assert.ok(landing.includes(name))
+    assert.ok(landing.includes(tagline))
+    assert.ok(landing.includes(`href="/${route}/about"`))
+    assert.equal(seo.metadataProp.title, name)
+    assert.equal(seo.canonicalSlug, route)
+    const about = renderToStaticMarkup(React.createElement(About))
+    assert.equal(seo.metadataProp.title, `About ${name}`)
+    assert.equal(seo.canonicalSlug, `${route}/about`)
+    assert.equal((about.match(/<h1\b/g) || []).length, 1)
+    for (const section of sections) assert.ok(about.includes(`>${section}</h2>`))
+    assert.match(about, scope)
+    assert.ok(about.includes(`href="/${route}"`))
+    assert.equal((about.match(/<figure\b/g) || []).length, 2)
+    assert.equal((about.match(/<figcaption\b/g) || []).length, 2)
+    assert.doesNotMatch(about, /<img\b|href="\/blog(?:\/|")/)
+    if (route === "news") {
+      assert.doesNotMatch(landing + about + JSON.stringify(seo), /Guild Dispatch|creative frontier/)
+      assert.match(landing, /Through reporting, interviews, event coverage, analysis, and contributor-led storytelling/)
+      assert.match(about, /<strong>Report accurately\. Document faithfully\. Preserve what matters\.<\/strong>/)
+      assert.match(about, /<h3[^>]*>Preservation<\/h3>/)
+      assert.match(about, /<strong>To serve as the public record of creative communities\.<\/strong>/)
+    }
+  }
+})
+
 test("API errors surface the server's problem details", async () => {
   const original = globalThis.fetch
   try {

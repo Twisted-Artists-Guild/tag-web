@@ -18,12 +18,12 @@ import PageManagementPanel from "@/components/page-management-panel"
 
 export default function News({ items, nextCursor, error }) {
   const pageMetaData = {
-    title: "TAG News Service",
-    description: "Read artist interviews, community stories, and cultural coverage from the News Service.",
-    keywords: "artist interviews, art news, community stories, TAG news service",
+    title: "The Arts Record",
+    description: "The Arts Record is a community-powered journalism platform dedicated to documenting the people, places, events, and ideas that shape arts and culture.",
+    keywords: "artist interviews, art news, community stories, The Arts Record",
     og: {
-      title: "TAG News Service | Artist Stories and Coverage",
-      description: "Artist interviews, community stories, and cultural coverage from Platform.",
+      title: "The Arts Record",
+      description: "The public record of creative communities.",
     },
   }
 
@@ -37,14 +37,18 @@ export default function News({ items, nextCursor, error }) {
       {/* Hero Section */}
       <section className="text-center py-12 bg-linear-to-br from-base-200 to-base-100">
         <h1 className="text-5xl md:text-7xl font-extrabold mb-4 text-primary">
-          TAG News Service
+          The Arts Record
         </h1>
         <p className="text-xl md:text-2xl text-base-content/80 mb-6 max-w-3xl mx-auto px-4">
-          The TAG News Service spotlights the lives, ideas, and creative journeys of our community. Through interviews, cultural coverage, and research, we document what it means to be a working artist today—with integrity, curiosity, and artist-first perspective.
+          The public record of creative communities.
         </p>
         <p className="text-lg text-base-content/60 max-w-2xl mx-auto px-4">
-          Our writers blend narrative storytelling with community insight, conducting interviews with artists, capturing conversations, and producing content that celebrates visibility and discovery. We follow ethical journalistic standards while staying rooted in the voices of creators.
+          The Arts Record is a community-powered journalism platform dedicated to documenting the people, places, events, and ideas that shape arts and culture.
         </p>
+        <p className="text-lg text-base-content/60 max-w-2xl mx-auto px-4 mt-6">
+          Through reporting, interviews, event coverage, analysis, and contributor-led storytelling, The Arts Record helps preserve the stories that define creative communities.
+        </p>
+        <Link href="/news/about" className="btn btn-outline mt-8">Learn more about The Arts Record</Link>
       </section>
       <main className="container mx-auto px-4 py-8 flex-1 w-full">
         {/* News Service Section */}
