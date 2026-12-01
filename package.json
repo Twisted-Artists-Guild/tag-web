@@ -50,6 +50,7 @@
     "html2canvas": "^1.4.1",
     "jsonwebtoken": "^9.0.3",
     "jspdf": "^4.2.1",
+    "jsqr": "^1.4.0",
     "lucide-react": "^1.8.0",
     "mailgun.js": "^13.0.0",
     "micro": "^10.0.1",
@@ -86,7 +87,6 @@
     "eslint-config-next": "^16.2.4",
     "eslint-plugin-header": "^3.1.1",
     "eslint-plugin-import": "^2.32.0",
-    "jsqr": "^1.4.0",
     "npm-check-updates": "^21.0.2",
     "postcss": "^8.5.10",
     "tailwindcss": "^4.2.2"

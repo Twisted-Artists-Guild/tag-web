@@ -10,6 +10,7 @@
  Open source · low-profit · human-first*/
 
 import { getServerSession } from "next-auth/next"
+import Link from "next/link"
 import TagSEO from "@/components/TagSEO"
 import VenueEventForm from "@/components/venues/VenueEventForm"
 import EventHostsPanel from "@/components/venues/EventHostsPanel"
@@ -35,6 +36,12 @@ export default function VenueEventPage({ venue, event, notice }) {
 			<TagSEO metadataProp={pageMetaData} canonicalSlug={`portal/venue/${venue.slug}/events/${event ? event.id : "new"}`} />
 			<div className="mx-auto max-w-3xl space-y-6">
 				<VenueEventForm key={event ? event.id : "new"} venue={venue} event={event} notice={notice} />
+				{event ? (
+					<div className="flex flex-wrap items-center justify-between gap-2 rounded-box border border-base-300 bg-base-100 p-4">
+						<p className="text-sm text-base-content/70">At the door? Scan tickets with a phone. Anyone with the Check-in role or above can open it.</p>
+						<Link href={`/check-in/${event.id}`} className="btn btn-sm btn-primary">Open the check-in scanner</Link>
+					</div>
+				) : null}
 				{event ? <EventTicketTypesPanel eventId={event.id} eventEnd={String(event.endTime || "").slice(0, 16)} /> : null}
 				{event ? <EventRecurrencePanel eventId={event.id} startTime={event.startTime} /> : null}
 				{event ? <EventHostsPanel eventId={event.id} /> : null}
