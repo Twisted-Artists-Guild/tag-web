@@ -13,7 +13,9 @@ The website side of the venue feature (feature #267). The API side, with every e
 | `/portal/venue` | Signed in | The venues the user owns |
 | `/portal/venue/<slug>` | Owners, staff | Workspace: upcoming and past events, with publish, unpublish, cancel and delete-draft |
 | `/portal/venue/<slug>/edit` | Owners, staff | The same steps as the wizard, for later changes |
-| `/portal/venue/<slug>/events/new` and `.../events/<id>` | Owners, staff | Create or edit an event the venue hosts. Publishing lists what is still missing |
+| `/portal/venue/<slug>/events/new` and `.../events/<id>` | Owners, staff | Create or edit an event the venue hosts. Publishing lists what is still missing. An existing event also has Tickets, Schedule and Hosts and roles panels |
+| `/events/<path>` | Anyone | A public event: details, its ticket types, and (when signed in) choosing a date and quantity to add free tickets to the cart (story #424) |
+| `/checkout/tickets` | Signed in | Review the ticket lines in the cart, hold them for 15 minutes (with a countdown) and get them. Free tickets only for now; paid tickets come with the secure checkout (#440) |
 | `/portal/staff/venues` | Staff | Find venues, assign and remove owners |
 | `/portal/staff/venue-categories`, `/portal/staff/regions` | Staff | Manage the shared category and region lists. The regions page also has the artist region migration |
 
@@ -30,6 +32,8 @@ same check again on every change, so hiding a button is never the only protectio
 | Profile forms | `components/forms/onboarding/venues/` (`VenueProfileStep`, `VenueDiscoverabilityStep`), `components/forms/{CategorySelect,RegionSelect,TagInput}.js`, `utils/venue-profile.js`, `utils/venue-form.js` |
 | Pictures | `utils/venue-media.js`, `pages/api/image/{upload,rename,delete}.js` |
 | Events | `components/venues/{VenueEventsPanel,VenueEventForm}.js`, `pages/portal/venue/[slug]/`, `utils/venue-events.js` |
+| Event hosts, schedule, tickets | `components/venues/{EventHostsPanel,EventRecurrencePanel,EventTicketTypesPanel}.js`, `utils/{event-hosts,event-recurrence,event-ticket-types}.js` |
+| Buying tickets | `pages/events/[path].js`, `components/events/TicketPurchasePanel.js`, `pages/checkout/tickets.js`, `utils/event-tickets.js` |
 | Staff | `pages/portal/staff/`, `utils/venue-owners.js`, `utils/venue-categories.js`, `utils/venue-tags.js`, `utils/regions.js` |
 
 Pages and components only draw. The rules (validation, what to show, what to send) live in `utils/` as plain functions, so they can be
@@ -67,6 +71,7 @@ the logic sits in `utils/`.
 | `utils/venue-page.test.js` | The public page in every state: full, minimal, empty, preview of a draft, no owner, sanitizing, events |
 | `utils/venue-media.test.js` | Picture rules, and which venue a file belongs to, including dot-segment tricks |
 | `utils/venue-events.test.js` | Event form rules, the publish checklist, status labels, upcoming and past, and the API calls |
+| `utils/event-hosts.test.js`, `event-recurrence.test.js`, `event-ticket-types.test.js`, `event-tickets.test.js` | Hosts and roles, recurrence rules and dates, ticket tiers and capacity, and buying tickets (cart lines, holds, checkout calls) |
 | `utils/venue-owners.test.js`, `venue-categories.test.js`, `venue-tags.test.js`, `regions.test.js` | Staff screens and shared lists |
 | `components/Header/nav-links.test.js` | The Venues link in the header |
 

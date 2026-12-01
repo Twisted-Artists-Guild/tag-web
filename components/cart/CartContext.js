@@ -39,8 +39,10 @@ export function CartProvider({ children }) {
                 const res = await fetch(`/api/cart?userId=${session.user.id}`);
                 if (res.ok) {
                     const data = await res.json();
-                    if (data.items && data.items.length > 0) {
-                        setCartItems(data.items);
+                    // Ticket lines are shown on the ticket checkout page; this cart only knows merchandise.
+                    const merchandise = (data.items || []).filter((item) => item.listing);
+                    if (merchandise.length > 0) {
+                        setCartItems(merchandise);
                     }
                 }
             } catch (err) {
