@@ -115,6 +115,30 @@ test("public news pages reuse the management panel with capability-gated portal 
   assert.match(index(), /role="alert"[^>]*>Unable to verify news access\./)
 })
 
+test("the news listing matches the blog layout without a newsletter callout and retains listing states", () => {
+  const mocks = {
+    "next/link": (props) => React.createElement("a", props),
+    "@/components/TagSEO": () => null,
+    "@/components/page-management-panel": () => null,
+    "@/components/cards/card_news": ({ news }) => React.createElement("span", null, news.title),
+    "@/components/cards/card_blog": () => null,
+    "@/libs/serverFetch": () => assert.fail("Rendering must not fetch listings"),
+  }
+  const { default: News } = loadJsx("../pages/news/index.js", mocks)
+  const { default: Blog } = loadJsx("../pages/blogs/index.js", mocks)
+  const render = (props) => renderToStaticMarkup(React.createElement(News, props))
+  const html = render({ items: [{ newsStoryID: 5, title: "Community update" }], nextCursor: 5 })
+  const blogHtml = renderToStaticMarkup(React.createElement(Blog, { blogs: [] }))
+  for (const pattern of [/<section class="([^"]+)"/, /<main class="([^"]+)"/, /<div class="(grid [^"]+)"/]) {
+    assert.equal(html.match(pattern)?.[1], blogHtml.match(pattern)?.[1])
+  }
+  assert.match(html, /Community update/)
+  assert.match(html, /href="\/news\?cursor=5"/)
+  assert.doesNotMatch(html, /href="\/newsletter"|Subscribe to Newsletter/)
+  assert.match(render({ items: [], nextCursor: null }), /No published news stories are available yet/)
+  assert.match(render({ items: [], nextCursor: null, error: "News unavailable" }), /role="alert"[^>]*>News unavailable/)
+})
+
 test("API errors surface the server's problem details", async () => {
   const original = globalThis.fetch
   try {
