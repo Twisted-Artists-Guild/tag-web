@@ -105,7 +105,7 @@ test('the calls use the cart and order endpoints, with no user id in the body', 
     ['DELETE', '/api/cart/tickets/remove'],
     ['POST', '/api/cart/checkout/start'],
     ['DELETE', '/api/cart/checkout/hold'],
-    ['POST', '/api/order/place-order'],
+    ['POST', '/api/ticket-orders/place'],
   ])
   assert.equal(calls[0][2], '{"eventTicketTypeId":3,"quantity":2,"occurrenceId":12}')
   assert.ok(calls.every((call) => !/userId/i.test(String(call[2]))))

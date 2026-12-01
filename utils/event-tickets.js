@@ -152,7 +152,8 @@ export function releaseTicketHold({ fetchFn = fetch } = {}) {
   return send({ path: '/api/cart/checkout/hold', method: 'DELETE', action: 'release your tickets', fetchFn })
 }
 
-// The signed-in user is taken from the token on the server; no user id is sent.
+// The signed-in user is taken from the session on the server (no user id is sent). The server places the order, then emails the
+// tickets with their QR codes; the answer says whether the email went out.
 export function placeTicketOrder({ fetchFn = fetch } = {}) {
-  return send({ path: '/api/order/place-order', method: 'POST', payload: { paymentIntentId: '' }, action: 'get your tickets', fetchFn })
+  return send({ path: '/api/ticket-orders/place', method: 'POST', action: 'get your tickets', fetchFn })
 }
