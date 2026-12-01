@@ -95,7 +95,11 @@ export default function TicketCheckoutPage() {
     const result = await placeTicketOrder()
     setBusy(false)
     if (result.ok) {
-      setDone({ count: Number(result.data?.ticketCount ?? result.data?.TicketCount) || 0, order: String(result.data?.orderNumber ?? result.data?.OrderNumber ?? "") })
+      setDone({
+        count: Number(result.data?.ticketCount ?? result.data?.TicketCount) || 0,
+        order: String(result.data?.orderNumber ?? result.data?.OrderNumber ?? ""),
+        emailed: result.data?.emailed === true,
+      })
     } else {
       setState((previous) => ({ ...previous, holdError: result.message }))
     }
@@ -121,7 +125,8 @@ export default function TicketCheckoutPage() {
               <div role="status" className="alert alert-success items-start">
                 <div>
                   <p className="font-medium">You&apos;re in! {done.count} ticket{done.count === 1 ? "" : "s"} confirmed{done.order ? ` (order ${done.order})` : ""}.</p>
-                  <p className="text-sm">Your tickets will be in your account soon.</p>
+                  <p className="text-sm">{done.emailed ? "We emailed your tickets with their QR codes." : "Your tickets and QR codes are in My tickets."}</p>
+                  <Link href="/tickets" className="link link-primary text-sm mr-3">See my tickets</Link>
                   <Link href="/events" className="link link-primary text-sm">Find more events</Link>
                 </div>
               </div>
