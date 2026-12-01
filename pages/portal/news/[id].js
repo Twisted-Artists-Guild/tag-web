@@ -4,6 +4,7 @@ import { useRouter } from "next/router"
 import { useSession } from "next-auth/react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import TagSEO from "@/components/TagSEO"
+import PageManagementPanel from "@/components/page-management-panel"
 import { NewsCredit } from "@/components/cards/card_news"
 import { sanitizeDefaultHtml, stripHtmlText } from "@/components/security/sanitize"
 import useNewsAccess from "@/hooks/use-news-access"
@@ -99,6 +100,7 @@ export default function NewsEditor() {
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-8">
       <TagSEO metadataProp={{ title: "News story editor", robots: "noindex, nofollow" }} canonicalSlug={`portal/news/${router.query.id || ""}`} />
+      {record && actions ? <PageManagementPanel entityType="news" entity={record.story} slug={record.story.path} /> : null}
       <Link href="/portal/news" className="link">Back to editorial hub</Link>
       {loading || (access && !record && !error && !invalidId) ? <p role="status">Loading story...</p> : null}
       {invalidId ? <p role="alert" className="alert alert-error">Invalid news story ID.</p> : null}

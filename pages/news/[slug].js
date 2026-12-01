@@ -16,6 +16,7 @@ import { NewsCredit } from "@/components/cards/card_news"
 import PhotoGallery from "@/components/cards/card_photoGallery"
 import { sanitizeDefaultHtml, stripHtmlText } from "@/components/security/sanitize"
 import serverFetch from "@/libs/serverFetch"
+import PageManagementPanel from "@/components/page-management-panel"
 
 export default function NewsStory({ story, body, galleryItems = [], error }) {
   if (error) {
@@ -46,6 +47,7 @@ export default function NewsStory({ story, body, galleryItems = [], error }) {
         author: stripHtmlText(story.author.name),
         og: { title, description: stripHtmlText(story.byline), image: story.coverPic?.url },
       }} />
+      <PageManagementPanel entityType="news" entity={story} slug={story.path} />
       <Link href="/news" className="link link-primary">Back to news</Link>
       <article className="space-y-6">
         <header className="space-y-4">

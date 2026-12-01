@@ -15,6 +15,7 @@ import Link from "next/link"
 import TagSEO from "@/components/TagSEO"
 import NewsCard from "@/components/cards/card_news"
 import serverFetch from "@/libs/serverFetch"
+import PageManagementPanel from "@/components/page-management-panel"
 
 export default function News({ items, nextCursor, error }) {
   const pageMetaData = {
@@ -31,6 +32,9 @@ export default function News({ items, nextCursor, error }) {
     
     <div className="min-h-screen flex flex-col bg-base-100 text-base-content">
       <TagSEO metadataProp={pageMetaData} canonicalSlug="news" />
+      <div className="container mx-auto px-4 pt-2">
+        <PageManagementPanel entityType="news" isIndex />
+      </div>
       {/* Hero Section */}
       <section className="text-center py-12 relative overflow-hidden">
         <div className="absolute inset-0 bg-black/50 z-10"></div>

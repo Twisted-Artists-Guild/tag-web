@@ -64,6 +64,57 @@ test("administrators can review their own applications without allowing ordinary
   assert.equal(canReviewNewsApplication(own, { ...editor, canReviewApplications: false, canReviewOwnApplication: true }), false)
 })
 
+test("public news pages reuse the management panel with capability-gated portal links", () => {
+  let session = null
+  let access = null
+  let error = ""
+  const { default: Panel } = loadJsx("../components/page-management-panel.js", {
+    "@headlessui/react": { Dialog: () => null },
+    "next/dynamic": () => () => null,
+    "next/link": (props) => React.createElement("a", props),
+    "next/router": { useRouter: () => ({ asPath: "/news/community-news" }) },
+    "next-auth/react": { useSession: () => ({ data: session }) },
+    "lucide-react": { ChevronDown: () => null, Settings2: () => null },
+    "@/utils/authHelpers": createRequire(import.meta.url)("./authHelpers.js"),
+    "@/utils/page-management": createRequire(import.meta.url)("./page-management.js"),
+    "@/hooks/use-news-access": () => ({ access, error }),
+  })
+  const mocks = {
+    "next/image": () => null,
+    "next/link": (props) => React.createElement("a", props),
+    "@/components/TagSEO": () => null,
+    "@/components/cards/card_news": { default: () => null, NewsCredit: () => null },
+    "@/components/cards/card_photoGallery": () => null,
+    "@/components/security/sanitize": { stripHtmlText: (value) => value || "", sanitizeDefaultHtml: (value) => value },
+    "@/libs/serverFetch": () => assert.fail("Rendering must not fetch public news"),
+    "@/components/page-management-panel": Panel,
+  }
+  const { default: Index } = loadJsx("../pages/news/index.js", mocks)
+  const { default: Story } = loadJsx("../pages/news/[slug].js", mocks)
+  const index = () => renderToStaticMarkup(React.createElement(Index, { items: [], nextCursor: null }))
+  const story = () => renderToStaticMarkup(React.createElement(Story, {
+    story: { newsStoryID: 12, path: "community-news", title: "News", byline: "Summary", createdByUserID: 7,
+      author: { name: "Writer" }, status: "published", publishedAt: "2026-01-01T00:00:00Z" },
+    body: "<p>Public story</p>",
+  }))
+  assert.doesNotMatch(index(), /aria-label="Page management"/)
+  session = { user: { id: "7", name: "Writer", roles: [], permissions: [] } }
+  access = { canCreate: true }
+  assert.match(index(), /Create story draft/)
+  assert.match(story(), /href="\/portal\/news\/12"/)
+  session = { user: { ...session.user, id: "8" } }
+  assert.doesNotMatch(story(), /Manage story/)
+  access = { canEdit: true }
+  const editorHtml = story()
+  assert.match(editorHtml, /News Editor/)
+  assert.match(editorHtml, /href="\/portal\/news\/12"/)
+  assert.doesNotMatch(editorHtml, /Create story draft|Change cover|Manage gallery|Open moderation/)
+  access = {}
+  assert.doesNotMatch(index(), /aria-label="Page management"/)
+  error = "Unable to verify news access."
+  assert.match(index(), /role="alert"[^>]*>Unable to verify news access\./)
+})
+
 test("API errors surface the server's problem details", async () => {
   const original = globalThis.fetch
   try {
@@ -217,6 +268,7 @@ test("news uploads use authenticated picture metadata and reject unauthorized bl
 test("the news editor uses shared media managers and the full inline-media editor", async () => {
   const managers = []
   const editors = []
+  const panels = []
   const record = {
     story: { newsStoryID: 5, title: "A story", byline: "Summary", revision: 1, status: "draft", createdByUserID: 7 },
     body: "<p>Body</p>", galleryItems: [
@@ -241,12 +293,16 @@ test("the news editor uses shared media managers and the full inline-media edito
     "next-auth/react": { useSession: () => ({ data: { user: currentUser } }) },
     "next/link": (props) => React.createElement("a", props),
     "@/components/TagSEO": () => null,
+    "@/components/page-management-panel": (props) => { panels.push(props); return null },
     "@/components/cards/card_news": { NewsCredit: () => null },
     "@/components/security/sanitize": { stripHtmlText: (value) => value },
     "@/hooks/use-news-access": () => ({ status: "authenticated", access: { userID: 7, canCreate: true } }),
     "@/utils/news-workflow": { createNewsMediaAdapter, newsActions, newsEditorMedia, newsIdentity, newsRequest },
   })
   const html = renderToStaticMarkup(React.createElement(page.default))
+  assert.equal(panels.length, 1)
+  assert.equal(panels[0].entityType, "news")
+  assert.equal(panels[0].entity, record.story)
   assert.deepEqual(managers.map((manager) => manager.folderKind), ["cover", "profile", "gallery"])
   for (const manager of managers) {
     assert.equal(manager.entityType, "news")

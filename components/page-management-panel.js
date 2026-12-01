@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react"
 import { useEffect, useId, useState } from "react"
 import { ChevronDown, Settings2 } from "lucide-react"
 import { isAdmin } from "@/utils/authHelpers"
+import useNewsAccess from "@/hooks/use-news-access"
 import {
   getPageManagementAccess,
   getPageManagementRelationship,
@@ -27,6 +28,8 @@ export default function PageManagementPanel({ entityType, entity, slug, artistSl
   const { data: session } = useSession()
   const target = { ...getPageManagementTarget(entityType, entity || {}, slug, artistSlug), isIndex }
 
+  if (entityType === "news") return <NewsManagementControls session={session} target={target} />
+
   return (
     <PageManagementControls
       key={`${session?.user?.id}:${entityType}:${isIndex}:${target.id}:${target.ownerUserId}:${target.ownerArtistId}`}
@@ -36,7 +39,13 @@ export default function PageManagementPanel({ entityType, entity, slug, artistSl
   )
 }
 
-function PageManagementControls({ session, target }) {
+function NewsManagementControls({ session, target }) {
+  const { access, error } = useNewsAccess()
+  if (error) return <p role="alert" className="mb-2 text-sm text-error">{error}</p>
+  return <PageManagementControls key={`${session?.user?.id}:${target.isIndex}:${target.id}`} session={session} target={target} newsAccess={access} />
+}
+
+function PageManagementControls({ session, target, newsAccess }) {
   const router = useRouter()
   const controlsId = useId()
   const reasonId = useId()
@@ -50,7 +59,7 @@ function PageManagementControls({ session, target }) {
   const userId = session?.user?.id
 
   useEffect(() => {
-    if (!userId || !id) return
+    if (!userId || !id || entityType === "news") return
     let ignore = false
     resolvePageOwnership({ entityType, id, ownerUserId, ownerArtistId }, userId)
       .then((isOwner) => {
@@ -63,11 +72,11 @@ function PageManagementControls({ session, target }) {
     return () => { ignore = true }
   }, [entityType, id, ownerUserId, ownerArtistId, userId, retry])
 
-  const access = getPageManagementAccess(session, target, ownership.isOwner)
-  const hasActions = access.canEdit || access.canModerate || access.canManageContests || access.canCreateBlog
+  const access = getPageManagementAccess(session, target, ownership.isOwner, newsAccess)
+  const hasActions = access.canEdit || access.canModerate || access.canManageContests || access.canCreateBlog || access.canOpenNewsWorkspace
   const admin = isAdmin(session)
   // Index actions have no entity owner and retain their existing creation permissions.
-  if (!admin && !target.isIndex && !ownership.isOwner) return null
+  if (entityType !== "news" && !admin && !target.isIndex && !ownership.isOwner) return null
   if (!userId || (!hasActions && !ownership.error)) return null
 
   const mediaKinds = entityType === "blog" ? ["gallery"] : ["cover", "profile", "gallery"]
@@ -110,7 +119,7 @@ function PageManagementControls({ session, target }) {
           <span className="font-semibold">{session.user.name || "Your account"}</span>
           <span className="mx-2 text-base-content/40" aria-hidden="true">|</span>
           <span className="text-base-content/70">
-            {ownership.loading ? "Checking relationship..." : getPageManagementRelationship(session, target, ownership.isOwner)}
+            {entityType !== "news" && ownership.loading ? "Checking relationship..." : getPageManagementRelationship(session, target, ownership.isOwner, newsAccess)}
           </span>
         </div>
         <button type="button" className="btn btn-ghost btn-xs col-start-2 row-start-1 justify-self-end sm:col-start-3" aria-expanded={expanded} aria-controls={controlsId} onClick={() => setExpanded(!expanded)}>
@@ -120,6 +129,7 @@ function PageManagementControls({ session, target }) {
       <div id={controlsId} hidden={!expanded} className="border-t border-base-300 px-3 py-2 space-y-2">
         <p className="text-base-content/70">
           {access.canCreateBlog ? "Create a new blog post in the portal." : ""}
+          {access.canOpenNewsWorkspace ? "Manage news through the editorial hub using your available author and editor permissions." : ""}
           {access.canEdit ? "Update page details or pictures using your available editing access. " : ""}
           {access.canModerate ? "Review content reports in the moderation dashboard." : ""}
         </p>
@@ -139,6 +149,9 @@ function PageManagementControls({ session, target }) {
         ) : null}
         <div className="flex flex-wrap gap-2">
           {access.canCreateBlog ? <Link href="/portal/staff/tagblog/create" className="btn btn-primary btn-sm">Create blog post</Link> : null}
+          {access.canCreateNews ? <Link href="/portal/news" className="btn btn-primary btn-sm">Create story draft</Link> : null}
+          {access.canManageNewsStory ? <Link href={target.editHref} className="btn btn-primary btn-sm">Manage story</Link> : null}
+          {access.canOpenNewsWorkspace ? <Link href="/portal/news" className="btn btn-outline btn-sm">Open editorial hub</Link> : null}
           {access.canEdit && target.editHref && !access.needsReason ? (
             <Link href={target.editHref} className="btn btn-primary btn-sm">Edit details</Link>
           ) : access.canEdit && target.editHref ? (
