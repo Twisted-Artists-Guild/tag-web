@@ -14,6 +14,7 @@ import Link from "next/link"
 import TagSEO from "@/components/TagSEO"
 import VenueEventForm from "@/components/venues/VenueEventForm"
 import EventHostsPanel from "@/components/venues/EventHostsPanel"
+import EventAnalyticsPanel from "@/components/venues/EventAnalyticsPanel"
 import EventRecurrencePanel from "@/components/venues/EventRecurrencePanel"
 import EventTicketTypesPanel from "@/components/venues/EventTicketTypesPanel"
 import serverFetch from "@/libs/serverFetch"
@@ -45,6 +46,7 @@ export default function VenueEventPage({ venue, event, notice }) {
 				{event ? <EventTicketTypesPanel eventId={event.id} eventEnd={String(event.endTime || "").slice(0, 16)} /> : null}
 				{event ? <EventRecurrencePanel eventId={event.id} startTime={event.startTime} /> : null}
 				{event ? <EventHostsPanel eventId={event.id} /> : null}
+				{event ? <EventAnalyticsPanel eventId={event.id} /> : null}
 			</div>
 		</div>
 	)
