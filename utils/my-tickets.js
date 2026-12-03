@@ -89,3 +89,26 @@ export async function loadMyTickets({ fetchFn = fetch } = {}) {
     return { ok: false, message: 'Could not read your tickets.', data: null }
   }
 }
+
+// One ticket of the signed-in user (the page reminders link to). Someone else's ticket is "not found", never an error that says so.
+export async function loadMyTicket({ id, fetchFn = fetch }) {
+  const ticketId = Number(id)
+  if (!Number.isInteger(ticketId) || ticketId <= 0) return { ok: false, message: 'That ticket was not found.', data: null }
+  let response
+  try {
+    response = await fetchFn(`/api/tickets/mine/${ticketId}`)
+  } catch {
+    return { ok: false, message: 'Could not load your ticket. Check your connection and try again.', data: null }
+  }
+  const body = await response.text().catch(() => '')
+  if (response.status === 404) return { ok: false, message: 'That ticket was not found.', data: null }
+  if (!response.ok) {
+    return { ok: false, message: response.status === 401 ? 'Sign in to see your ticket.' : getApiErrorMessage(body, response.status, 'load your ticket'), data: null }
+  }
+  try {
+    const ticket = normalizeMyTicket(JSON.parse(body))
+    return ticket.id === null ? { ok: false, message: 'That ticket was not found.', data: null } : { ok: true, message: '', data: ticket }
+  } catch {
+    return { ok: false, message: 'Could not read your ticket.', data: null }
+  }
+}
