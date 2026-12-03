@@ -60,7 +60,10 @@ export default function NotificationsDropdown({ notifications = [], onClose, act
                   </div>
                 </div>
                 <div className="flex-1">
-                  <div className="font-semibold text-base-content">{n.title}</div>
+                  <div className="font-semibold text-base-content">
+                    {n.pinned ? <span className="badge badge-primary badge-sm mr-2" title="Stays here until the event is over">Pinned</span> : null}
+                    {n.title}
+                  </div>
                   <div className="text-sm text-base-content/70 truncate">{n.body}</div>
                 </div>
                 <div className="text-xs text-base-content/50 whitespace-nowrap">{n.time}</div>
