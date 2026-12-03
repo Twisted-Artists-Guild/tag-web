@@ -5,7 +5,8 @@ import { useSession } from "next-auth/react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import TagSEO from "@/components/TagSEO"
 import PageManagementPanel from "@/components/page-management-panel"
-import { NewsCredit } from "@/components/cards/card_news"
+import NewsCard, { NewsCredit } from "@/components/cards/card_news"
+import ArticleAnnouncement from "@/components/feed/article-announcement"
 import { sanitizeDefaultHtml, stripHtmlText } from "@/components/security/sanitize"
 import useNewsAccess from "@/hooks/use-news-access"
 import { createNewsMediaAdapter, newsActions, newsEditorMedia, newsIdentity, newsRequest } from "@/utils/news-workflow"
@@ -73,10 +74,11 @@ export default function NewsEditor() {
     setError("")
     setMessage("")
     try {
-      const editor = data.story.status === "in-review" || nextStatus === "published" ? newsIdentity(editorIdentity) : null
+      const isPublic = ["published", "archived"].includes(data.story.status)
+      const editor = ["in-review", "published", "archived"].includes(data.story.status) || nextStatus === "published" ? newsIdentity(editorIdentity) : null
       const request = kind === "content" ? { ...form, revision: data.story.revision, ...(editor ? { editor } : {}) }
         : { status: nextStatus, revision: data.story.revision, ...(nextStatus === "published" ? { editor } : {}) }
-      const updated = await newsRequest(`/${id}${kind === "content" ? "" : "/status"}`, {
+      const updated = await newsRequest(`/${id}${kind === "content" ? (isPublic ? "/revision" : "") : "/status"}`, {
         method: kind === "status" ? "PATCH" : "PUT", body: JSON.stringify(request),
       })
       recordRef.current = updated
@@ -115,7 +117,7 @@ export default function NewsEditor() {
             <div className="grid gap-3 sm:grid-cols-2"><NewsCredit credit={record.story.author} label="Written by" /><NewsCredit credit={record.story.editor} label="Edited by" /></div>
             {["published", "archived"].includes(record.story.status) ? <Link href={`/news/${encodeURIComponent(record.story.path)}`} className="link">View public article</Link> : null}
           </header>
-          {access.canEdit && (record.story.status === "in-review" || actions.canPublish) ? (
+          {access.canEdit && (["in-review", "published", "archived"].includes(record.story.status) || actions.canPublish) ? (
             <label className="form-control">Editor credit
               <select className="select select-bordered" disabled={working} value={editorIdentity} onChange={(event) => {
                 editorRef.current = event.target.value
@@ -137,11 +139,11 @@ export default function NewsEditor() {
                   <TiptapEditor key={id} value={form.body} onChange={(body) => setForm((current) => ({ ...current, body }))}
                     preset="full" fontScope="article" readOnly={working} minHeight={300} ariaLabel="News story body"
                     uploadContext={uploadContext} mediaLibrary={editorMedia} onRefreshMediaLibrary={refreshEditorMedia}
-                    showImageUpload enableYoutube deleteImagesOnRemove={false} onBusyChange={updateMediaBusy} resizable />
+                    showImageUpload={!["published", "archived"].includes(record.story.status)} enableYoutube deleteImagesOnRemove={false} onBusyChange={updateMediaBusy} resizable />
                   <button className="btn btn-primary" disabled={working || !contentDirty}>Save text</button>
                 </fieldset>
               </form>
-              <section className="card border border-base-300 bg-base-100"><fieldset disabled={working || contentDirty} className="card-body gap-4">
+              {!["published", "archived"].includes(record.story.status) ? <section className="card border border-base-300 bg-base-100"><fieldset disabled={working || contentDirty} className="card-body gap-4">
                 <legend className="text-xl font-semibold">Story media</legend>
                 {contentDirty ? <p role="status">Save story text before managing media.</p> : null}
                 {["cover", "profile", "gallery"].map((kind) => (
@@ -162,7 +164,7 @@ export default function NewsEditor() {
                     onBusyChange={updateMediaBusy}
                   />
                 ))}
-              </fieldset></section>
+              </fieldset></section> : null}
             </>
           ) : <div className="prose max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeDefaultHtml(record.body) }} />}
           <section className="space-y-3">
@@ -175,6 +177,12 @@ export default function NewsEditor() {
               ].map(([action, nextStatus, label]) => actions[action] ? <button key={action} type="button" className="btn btn-outline" disabled={working || dirty} onClick={() => save("status", nextStatus)}>{label}</button> : null)}
             </div>
           </section>
+          {["published", "archived"].includes(record.story.status)
+            && (access.canEdit || access.canPublish || (access.canCreate && record.story.createdByUserID === access.userID)) ? (
+            <ArticleAnnouncement key={id} entityType="News" entityId={id} disabled={working}>
+              <NewsCard news={record.story} size="sm" showIdentityGlow={false} />
+            </ArticleAnnouncement>
+          ) : null}
         </>
       ) : null}
     </div>

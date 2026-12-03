@@ -27,7 +27,7 @@ export function newsActions(story, access) {
   const own = story.createdByUserID === access.userID
   return {
     canEdit: (story.status === "draft" && own && access.canCreate)
-      || (story.status === "in-review" && access.canEdit),
+      || (["in-review", "published", "archived"].includes(story.status) && access.canEdit),
     canSubmit: story.status === "draft" && own && access.canCreate,
     canReturn: story.status === "in-review" && access.canEdit,
     canPublish: ["in-review", "archived"].includes(story.status) && access.canEdit && access.canPublish,

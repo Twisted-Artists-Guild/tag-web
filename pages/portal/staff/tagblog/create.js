@@ -11,7 +11,7 @@
 
 
 
-import DynaFormDB from "@/components/widgets/DynaFormDB";
+import BlogPublicationForm from "@/components/blog/blog-publication-form";
 import React, { useMemo } from "react";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/pages/api/auth/[...nextauth]";
@@ -78,7 +78,7 @@ export default function CreateBlogForm1(props) {
                 }}
                 canonicalSlug="portal/staff/tagblog/create"
             />
-            <DynaFormDB request="add" metadataProp={enhancedMetadata} formData={null} />
+            <BlogPublicationForm request="add" metadataProp={enhancedMetadata} formData={null} />
         </div>
     );
 }

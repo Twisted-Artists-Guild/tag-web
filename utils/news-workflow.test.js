@@ -26,6 +26,228 @@ function loadJsx(path, modules) {
   return output.exports
 }
 
+function findElement(node, predicate) {
+  if (!node || typeof node !== "object") return null
+  if (predicate(node)) return node
+  for (const child of React.Children.toArray(node.props?.children)) {
+    const found = findElement(child, predicate)
+    if (found) return found
+  }
+  return null
+}
+
+test("article sharing is a separate form with Post Body and a bottom Post to Feed action", () => {
+  const { default: Announcement } = loadJsx("../components/feed/article-announcement.js", {})
+  const html = renderToStaticMarkup(React.createElement(Announcement, {
+    entityType: "News", entityId: 5,
+  }, React.createElement("p", null, "Article card preview")))
+  assert.match(html, /<form[^>]*aria-label="Share article to feed"/)
+  assert.match(html, /Would you like to post about this revision on the social feed\?/)
+  assert.match(html, /<textarea[^>]*required=""[^>]*maxLength="5000"/)
+  assert.match(html, />Post Body<\/label>/)
+  assert.ok(html.indexOf("Post Body") < html.indexOf("Article card preview"))
+  assert.ok(html.indexOf("Article card preview") < html.indexOf("Post to Feed"))
+  assert.doesNotMatch(html, /type="checkbox"|No TAG system account|original author|Your message above/)
+})
+
+test("article share posts are independent, report failures and allow repeated submissions", async () => {
+  const previousFetch = globalThis.fetch
+  const previousError = console.error
+  const states = []
+  let stateIndex
+  const requests = []
+  const { default: Form } = loadJsx("../components/feed/article-announcement.js", {
+    react: { ...React, useId: () => "post-body", useState: (initial) => {
+      const index = stateIndex++
+      if (!(index in states)) states[index] = initial
+      return [states[index], (value) => { states[index] = value }]
+    } },
+  })
+  const render = () => { stateIndex = 0; return Form({ entityType: "News", entityId: 5 }) }
+  const write = (value) => findElement(render(), (node) => node.type === "textarea").props.onChange({ target: { value } })
+  try {
+    globalThis.fetch = async (path, options) => {
+      requests.push({ path, payload: JSON.parse(options.body) })
+      return Response.json({}, { status: 201 })
+    }
+    for (const body of ["I wrote this.", "An update from me."]) {
+      write(body)
+      await render().props.onSubmit({ preventDefault() {} })
+      assert.equal(findElement(render(), (node) => node.type === "textarea").props.value, "")
+      assert.equal(findElement(render(), (node) => node.type === "fieldset").props.disabled, false)
+      assert.match(renderToStaticMarkup(render()), /Posted to your feed\./)
+    }
+    assert.deepEqual(requests.map((request) => request.payload), [
+      { entityType: "News", entityID: 5, body: "I wrote this." },
+      { entityType: "News", entityID: 5, body: "An update from me." },
+    ])
+    assert.ok(requests.every((request) => request.path === "/api/Feed/articles"))
+    write("Keep my post when it fails.")
+    console.error = () => {}
+    globalThis.fetch = async () => Response.json({ title: "Unable to post now." }, { status: 503 })
+    await render().props.onSubmit({ preventDefault() {} })
+    assert.equal(findElement(render(), (node) => node.type === "textarea").props.value, "Keep my post when it fails.")
+    assert.match(renderToStaticMarkup(render()), /role="alert"[^>]*>Unable to post now\./)
+  } finally { globalThis.fetch = previousFetch; console.error = previousError }
+})
+
+test("blog saves do not post and the separate share form uses only the saved public article", () => {
+  for (const [originalStatus, nextStatus] of [[0, 2], [2, 2], [2, 3], [0, 0]]) {
+      let formProps
+      const shares = []
+      const cards = []
+      const { default: Form } = loadJsx("../components/blog/blog-publication-form.js", {
+        react: { ...React, useState: () => [nextStatus, () => {}] },
+        "@/components/widgets/DynaFormDB": (props) => { formProps = props; return null },
+        "@/components/cards/card_blog": (props) => { cards.push(props.blog); return null },
+        "@/components/feed/article-announcement": (props) => { shares.push(props); return props.children },
+      })
+      const original = { blogID: 12, statusID: originalStatus, modified: "2026-01-01T00:00:00Z" }
+      renderToStaticMarkup(React.createElement(Form, { request: "update", formData: original }))
+      const payload = formProps.prepareSubmission({ title: "Article", body: "<p>Body</p>" })
+      assert.equal(payload.blogID, 12)
+      assert.equal(payload.statusID, nextStatus)
+      assert.equal(payload.modified, original.modified)
+      assert.equal(payload.announcement, undefined)
+      assert.equal(shares.length, originalStatus === 2 ? 1 : 0)
+      if (originalStatus === 2) {
+        assert.equal(shares[0].entityType, "Blog")
+        assert.equal(shares[0].entityId, 12)
+        assert.equal(cards[0], original)
+      }
+  }
+})
+
+test("dynamic forms send prepared article payloads without changing ordinary submissions", async () => {
+  const previousWindow = globalThis.window
+  const previousFetch = globalThis.fetch
+  try {
+    for (const prepare of [false, true]) {
+      let payload
+      const initialValues = { title: "An article" }
+      const { default: Form } = loadJsx("../components/widgets/DynaFormDB.js", {
+        react: { ...React,
+          useState: (initial) => [initial && typeof initial === "object" ? initialValues : initial, () => {}],
+          useMemo: (factory) => factory(), useEffect: () => {},
+        },
+        "next/router": { useRouter: () => ({ push: () => {} }) },
+        "next-auth/react": { useSession: () => ({ data: null }) },
+        "./DynaDateInput": () => null,
+        "@/components/tiptap/TT_Article": () => null,
+        "@/components/tiptap/TT_ArticleGallery": () => null,
+        "@/components/tiptap/TT_SingleLine": () => null,
+        "@/components/tiptap/TT_TitleLine": () => null,
+        "@/components/tiptap/TT_Portfolio": () => null,
+      })
+      delete globalThis.window
+      const element = Form({
+        request: "update",
+        metadataProp: { APIURL: "/api/blog/12", redirectURL: "/blogs", forms_Fields: [] },
+        ...(prepare ? { prepareSubmission: (values) => ({ ...values, statusID: 2 }) } : {}),
+      })
+      globalThis.window = { navigator: { userAgent: "test" } }
+      globalThis.fetch = async (path, options) => {
+        assert.equal(path, "/api/blog/12")
+        payload = JSON.parse(options.body)
+        return new Response(null, { status: 204 })
+      }
+      await findElement(element, (node) => node.type === "form").props.onSubmit({ preventDefault() {} })
+      assert.equal(payload.title, "An article")
+      assert.equal(payload.statusID, prepare ? 2 : undefined)
+    }
+  } finally {
+    if (previousWindow === undefined) delete globalThis.window
+    else globalThis.window = previousWindow
+    globalThis.fetch = previousFetch
+  }
+})
+
+test("news saves and workflow changes never post and sharing uses the saved card despite unsaved edits", async () => {
+  for (const [status, kind, nextStatus, suffix] of [
+    ["in-review", "status", "published", "/status"],
+    ["published", "content", null, "/revision"],
+    ["published", "status", "removed", "/status"],
+  ]) {
+      const requests = []
+      const Card = () => null
+      const Share = () => null
+      const record = {
+        story: { newsStoryID: 5, title: "Story", byline: "Summary", status, revision: 3, createdByUserID: 7,
+          publishedAt: status === "published" ? "2026-01-01" : null },
+        body: "<p>Body</p>", galleryItems: [],
+      }
+      let stateIndex = 0
+      const { default: Editor } = loadJsx("../pages/portal/news/[id].js", {
+        react: { ...React,
+          useState: (initial) => {
+            const index = stateIndex++
+            return [index === 0 ? record : index === 1 ? { title: kind === "content" ? "Corrected" : record.story.title, byline: "Summary", body: record.body }
+              : index === 3 ? "user:8" : initial, () => {}]
+          },
+          useMemo: (factory) => factory(), useCallback: (callback) => callback,
+          useEffect: () => {}, useRef: (initial) => ({ current: initial }),
+        },
+        "next/dynamic": () => () => null,
+        "next/link": (props) => React.createElement("a", props),
+        "next/router": { useRouter: () => ({ query: { id: "5" }, isReady: true }) },
+        "next-auth/react": { useSession: () => ({ data: { user: { id: "8" } } }) },
+        "@/components/TagSEO": () => null,
+        "@/components/page-management-panel": () => null,
+        "@/components/cards/card_news": { __esModule: true, default: Card, NewsCredit: () => null },
+        "@/components/feed/article-announcement": Share,
+        "@/components/security/sanitize": { stripHtmlText: (value) => value, sanitizeDefaultHtml: (value) => value },
+        "@/hooks/use-news-access": () => ({ access: { userID: 8, canEdit: true, canPublish: true, identities: [] } }),
+        "@/utils/news-workflow": {
+          createNewsMediaAdapter, newsActions, newsEditorMedia, newsIdentity,
+          newsRequest: async (path, options) => { requests.push({ path, payload: JSON.parse(options.body) }); return record },
+        },
+      })
+      const element = Editor()
+      const share = findElement(element, (node) => node.type === Share)
+      if (status === "published") {
+        assert.equal(share.props.entityId, 5)
+        assert.equal(findElement(share, (node) => node.type === Card).props.news, record.story)
+        assert.equal(share.props.disabled, false)
+      } else assert.equal(share, null)
+      if (kind === "content") {
+        findElement(element, (node) => node.type === "form").props.onSubmit({ preventDefault() {} })
+        await new Promise(setImmediate)
+      } else {
+        const label = nextStatus === "published" ? "Publish" : "Remove from news"
+        await findElement(element, (node) => node.type === "button" && node.props.children === label).props.onClick()
+      }
+      assert.equal(requests.length, 1)
+      assert.equal(requests[0].path, `/5${suffix}`)
+      assert.equal(requests[0].payload.announcement, undefined)
+      assert.equal(requests[0].payload.revision, 3)
+  }
+  assert.equal(newsActions({ status: "published", createdByUserID: 7 }, { userID: 7, canCreate: true, canEdit: false }).canEdit, false)
+})
+
+test("feed article previews reuse existing cards, show gallery pictures and hide withdrawn articles", () => {
+  const cards = []
+  const { default: Preview } = loadJsx("../components/feed/SharedPreview.js", {
+    "next/link": (props) => React.createElement("a", props),
+    "next/image": ({ src, alt }) => React.createElement("img", { src, alt }),
+    "@/utils/longdateoptions": {},
+    "@/components/cards/useEntityLogo": () => null,
+    "@/components/cards/card_news": (props) => { cards.push(props.news); return React.createElement("p", null, props.news.title) },
+    "@/components/cards/card_blog": (props) => { cards.push(props.blog); return React.createElement("p", null, props.blog.title) },
+  })
+  for (const type of ["News", "Blog"]) {
+    const article = { title: "My published article" }
+    const html = renderToStaticMarkup(React.createElement(Preview, { preview: {
+      type, [type.toLowerCase()]: article, images: [{ url: "https://example.test/photo.jpg", alt: "Gallery photograph" }],
+    } }))
+    assert.equal(cards.at(-1), article)
+    assert.match(html, /My published article/)
+    assert.match(html, /alt="Gallery photograph"/)
+    const hidden = renderToStaticMarkup(React.createElement(Preview, { preview: { type, unavailable: true, title: "Article withdrawn" } }))
+    assert.match(hidden, /Article withdrawn/)
+    assert.doesNotMatch(hidden, /<a\b|<img\b|My published article/)
+  }
+})
+
 test("draft ownership and editorial permissions determine the available actions", () => {
   const author = { userID: 7, canCreate: true, canEdit: false, canPublish: false }
   const draft = { status: "draft", createdByUserID: 7 }
@@ -371,6 +593,7 @@ test("the news editor uses shared media managers and the full inline-media edito
     "next/link": (props) => React.createElement("a", props),
     "@/components/TagSEO": () => null,
     "@/components/page-management-panel": (props) => { panels.push(props); return null },
+    "@/components/feed/article-announcement": () => null,
     "@/components/cards/card_news": { NewsCredit: () => null },
     "@/components/security/sanitize": { stripHtmlText: (value) => value },
     "@/hooks/use-news-access": () => ({ status: "authenticated", access: { userID: 7, canCreate: true } }),
