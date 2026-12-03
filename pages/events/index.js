@@ -15,6 +15,9 @@ import { getRandomStockPhotoByCategory } from "@/utils/stockPhotos"
 import { useState } from "react"
 import TagSEO from "@/components/TagSEO"
 import UnifiedCard from "@/components/cards/UnifiedCard"
+import EventDiscoveryList from "@/components/events/EventDiscoveryList"
+import { buildPageQuery, parseDiscoveryQuery } from "@/utils/event-discovery"
+import { useRouter } from "next/router"
 
 const performanceCards = [
   {
@@ -93,6 +96,9 @@ const attendeeTestimonials = [
  * Features both performance art events and academic support offerings
  */
 export default function EventsLanding() {
+  const router = useRouter()
+  const filters = parseDiscoveryQuery(router.query)
+  const changeFilters = (next) => router.push({ pathname: "/events", query: buildPageQuery(next), hash: "browse" }, undefined, { shallow: true })
   const pageMetaData = {
     title: "Events",
     description: "Find upcoming art events, performances, and workshops. Attend, promote, and build community with.",
@@ -158,11 +164,11 @@ export default function EventsLanding() {
             <span>Event Social Features Enabled</span>
           </div>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link href="/events/upcoming" className="btn btn-primary btn-lg">
+            <Link href="#browse" className="btn btn-primary btn-lg">
               Upcoming Events
             </Link>
-            <Link href="/events/tickets" className="btn btn-secondary btn-lg">
-              Get Tickets
+            <Link href="/events/calendar" className="btn btn-secondary btn-lg">
+              Calendar
             </Link>
           </div>
         </div>
@@ -181,6 +187,10 @@ export default function EventsLanding() {
       </div>
 
       <main className="container mx-auto px-4 py-8">
+        <section id="browse" className="py-12 bg-base-100 rounded-box shadow-lg px-6 mb-12 scroll-mt-20">
+          <h2 className="text-2xl font-bold mb-4 border-b pb-2 text-primary text-center">Upcoming Events</h2>
+          {router.isReady && <EventDiscoveryList filters={filters} onFiltersChange={changeFilters} />}
+        </section>
         {/* Vision Statement */}
         <section className="py-12 bg-base-100 rounded-box shadow-lg px-6 mb-12">
           <div className="max-w-3xl mx-auto text-center">
