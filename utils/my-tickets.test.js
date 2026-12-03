@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { describeTicketStatus, describeTicketWhen, loadMyTickets, normalizeMyTicket, normalizeMyTickets, splitMyTickets } from './my-tickets.js'
+import { describeTicketStatus, describeTicketWhen, loadMyTicket, loadMyTickets, normalizeMyTicket, normalizeMyTickets, splitMyTickets } from './my-tickets.js'
 
 const raw = (extra = {}) => ({
   EventTicketID: 7,
@@ -53,6 +53,17 @@ test('tickets are split into upcoming (soonest first) and past (latest first); a
 test('the date reads like the rest of the site, with a fallback', () => {
   assert.match(describeTicketWhen({ startTime: '2026-08-11T17:00:00Z' }), /Aug 11, 2026 · 5:00 PM/)
   assert.equal(describeTicketWhen({ startTime: '' }), 'Date to be announced')
+})
+
+test('one ticket loads by id, and a bad id, someone else\'s ticket or a failure is explained, never thrown', async () => {
+  const ok = await loadMyTicket({ id: '7', fetchFn: async (path) => { assert.equal(path, '/api/tickets/mine/7'); return new Response(JSON.stringify(raw()), { status: 200 }) } })
+  assert.equal(ok.data.id, 7)
+  for (const id of ['x', 0, -1, 1.5, null]) assert.equal((await loadMyTicket({ id, fetchFn: async () => { throw new Error('not called') } })).message, 'That ticket was not found.')
+  assert.equal((await loadMyTicket({ id: 7, fetchFn: async () => new Response('', { status: 404 }) })).message, 'That ticket was not found.')
+  assert.equal((await loadMyTicket({ id: 7, fetchFn: async () => new Response('', { status: 401 }) })).message, 'Sign in to see your ticket.')
+  assert.equal((await loadMyTicket({ id: 7, fetchFn: async () => new Response('{}', { status: 200 }) })).ok, false)
+  assert.equal((await loadMyTicket({ id: 7, fetchFn: async () => new Response('nope', { status: 200 }) })).ok, false)
+  assert.match((await loadMyTicket({ id: 7, fetchFn: async () => { throw new Error('offline') } })).message, /connection/)
 })
 
 test('loading reads the list, tells a signed-out visitor to sign in, and never throws', async () => {

@@ -10,6 +10,7 @@
  Open source · low-profit · human-first*/
 
 import { getSeededStockPhotoByCategory } from "@/utils/stockPhotos"
+import { sortHeaderItems, toEventHeaderItems } from "@/components/Header/event-header-items"
 
 function getReactionTargetLabel(targetType) {
   const normalized = String(targetType || "item").toLowerCase()
@@ -20,9 +21,13 @@ export function buildHeaderNotifications({
   reactionSummary,
   commentSummary,
   messageSummary,
+  eventNotifications = [],
   formatRelativeTime,
 }) {
   const items = []
+
+  // Event notifications (tickets, changes, reminders). Pinned ones (reminders until the event ends) stay at the top.
+  items.push(...toEventHeaderItems(eventNotifications, formatRelativeTime, getSeededStockPhotoByCategory("Event", "artist")))
 
   if (reactionSummary?.latestReaction) {
     items.push({
@@ -61,9 +66,5 @@ export function buildHeaderNotifications({
     })
   }
 
-  return items.sort((a, b) => {
-    const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0
-    const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0
-    return bTime - aTime
-  })
+  return sortHeaderItems(items)
 }

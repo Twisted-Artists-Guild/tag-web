@@ -26,6 +26,7 @@ import BugReportControl from "@/components/forms/bug-report"
 import PalettePicker from "@/components/Header/PalettePicker"
 import MobileMenu from "@/components/Header/MobileMenu"
 import { buildHeaderNotifications } from "@/components/Header/notification-items"
+import { loadEventNotifications, markAllEventNotificationsRead } from "@/utils/event-notifications"
 import { BLOOMSCROLL_HREF, BLOOMSCROLL_LOGO, NAV_LINKS, TAG_LOGO, getActiveNavHref } from "@/components/Header/nav-links"
 
 export default function Header() {
@@ -40,6 +41,7 @@ export default function Header() {
   const [reactionSummary, setReactionSummary] = useState({ count: 0, latestReaction: null })
   const [commentSummary, setCommentSummary] = useState({ count: 0, latestComment: null })
   const [messageSummary, setMessageSummary] = useState({ unreadMessages: 0, latestMessage: null })
+  const [eventNotifications, setEventNotifications] = useState({ unreadCount: 0, items: [] })
   const [lastNotificationsSeenAt, setLastNotificationsSeenAt] = useState(null)
   const [includeSelfActions, setIncludeSelfActions] = useState(true)
   const [initialConversationId, setInitialConversationId] = useState(null)
@@ -104,11 +106,16 @@ export default function Header() {
     const query = `userId=${encodeURIComponent(userId)}&windowMinutes=60&includeSelfActions=${includeSelfActions ? "true" : "false"}`
 
     try {
-      const [reactionRes, commentRes, messageRes] = await Promise.all([
+      const [reactionRes, commentRes, messageRes, eventResult] = await Promise.all([
         fetch(`/api/impression/received-summary?${query}`),
         fetch(`/api/comments/received-summary?${query}`),
         fetch(`/api/conversations/unread-total?userId=${encodeURIComponent(userId)}`),
+        loadEventNotifications({ limit: 10 }),
       ])
+
+      if (eventResult.ok) {
+        setEventNotifications(eventResult.data)
+      }
 
       const [reactionJson, commentJson, messageJson] = await Promise.all([
         reactionRes.ok ? reactionRes.json() : Promise.resolve(null),
@@ -139,11 +146,13 @@ export default function Header() {
     reactionSummary,
     commentSummary,
     messageSummary,
+    eventNotifications: eventNotifications.items,
     formatRelativeTime,
-  }), [commentSummary, formatRelativeTime, messageSummary, reactionSummary])
+  }), [commentSummary, eventNotifications.items, formatRelativeTime, messageSummary, reactionSummary])
 
+  // Event notifications are counted by what is unread on the server, not by when the dropdown was last opened.
   const socialNotifications = useMemo(
-    () => notifications.filter((item) => item.type !== "messages"),
+    () => notifications.filter((item) => item.type !== "messages" && item.type !== "events"),
     [notifications],
   )
 
@@ -167,7 +176,7 @@ export default function Header() {
     }).length
   }, [isNotificationsDropdownOpen, lastNotificationsSeenAt, socialNotifications])
 
-  const notificationCount = unseenSocialNotificationCount
+  const notificationCount = unseenSocialNotificationCount + (isNotificationsDropdownOpen ? 0 : eventNotifications.unreadCount)
   const unreadMessages = messageSummary.unreadMessages
 
   const serializeContextSnapshot = (snapshot) => {
@@ -217,6 +226,11 @@ export default function Header() {
     if (!isNotificationsDropdownOpen) {
       closeAllPopups()
       setLastNotificationsSeenAt(new Date().toISOString())
+      // Opening the list reads the event notifications. Pinned reminders stay pinned; only the unread count clears.
+      if (eventNotifications.unreadCount > 0) {
+        setEventNotifications((current) => ({ ...current, unreadCount: 0, items: current.items.map((item) => ({ ...item, read: true })) }))
+        markAllEventNotificationsRead()
+      }
     }
     setIsNotificationsDropdownOpen((open) => !open)
   }
