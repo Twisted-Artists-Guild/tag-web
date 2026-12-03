@@ -165,7 +165,7 @@ function normalizeResults(data, searchType) {
 			const path = item.path || item.slug || ""
 			return {
 				key: item.eventID || item.eventid || `event-${index}`,
-				href: path ? `/events/regional/${path}` : "/events",
+				href: path ? `/events/${encodeURIComponent(path)}` : "/events",
 				label: item.title || "Untitled event",
 				byline: item.byline || item.description || "",
 				canLink: Boolean(path),
