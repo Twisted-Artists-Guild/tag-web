@@ -27,6 +27,8 @@ import { pickContactCardData } from "@/utils/artistContactUtils"
 import { getArtistRegions } from "@/utils/artist-regions"
 import SendMessageButton from '@/components/messaging/SendMessageButton'
 import serverFetch from "@/libs/serverFetch"
+import EventDiscoveryList from "@/components/events/EventDiscoveryList"
+import { EMPTY_FILTERS } from "@/utils/event-discovery"
 import { useEntityImage } from "@/hooks/useEntityProfileImage"
 
 const PhotoGallery = dynamic(() => import("@/components/cards/card_photoGallery"), { ssr: false })
@@ -75,6 +77,7 @@ const artistSections = [
   { id: "profile", label: "Profile" },
   { id: "gallery", label: "Gallery" },
   { id: "listings", label: "Art Listings" },
+  { id: "events", label: "Events" },
   { id: "comments", label: "Comments & Feedback" },
 ]
 
@@ -431,6 +434,20 @@ const Artist = (props) => {
                 <p className="text-base-content/60">No listings available for this artist.</p>
               )}
             </div>
+
+            {/* Events */}
+            {props.artist?.artistID || props.artist?.artistid ? (
+              <div id="events" className="mt-12">
+                <h2 className="text-2xl font-bold mb-4 border-b pb-2 text-primary">Upcoming Events</h2>
+                <EventDiscoveryList
+                  filters={EMPTY_FILTERS}
+                  showFilters={false}
+                  artistId={props.artist.artistID || props.artist.artistid}
+                  pageSize={6}
+                  emptyText="No upcoming events for this artist."
+                />
+              </div>
+            ) : null}
 
             {/* Comments */}
             <div id="comments" className="mt-12 mb-8">

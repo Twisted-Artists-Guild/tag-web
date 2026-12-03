@@ -14,6 +14,9 @@ The website side of the venue feature (feature #267). The API side, with every e
 | `/portal/venue/<slug>` | Owners, staff | Workspace: upcoming and past events, with publish, unpublish, cancel and delete-draft |
 | `/portal/venue/<slug>/edit` | Owners, staff | The same steps as the wizard, for later changes |
 | `/portal/venue/<slug>/events/new` and `.../events/<id>` | Owners, staff | Create or edit an event the venue hosts. Publishing lists what is still missing. An existing event also has Tickets, Schedule and Hosts and roles panels |
+| `/events` | Anyone | Event discovery (story #428): upcoming events with search, category, price, city, state and date filters (kept in the URL), paging, and a link to the calendar. The marketing sections stay below |
+| `/events/calendar` | Anyone | Month calendar of events (`?month=YYYY-MM`) |
+| `/artists/<slug>` | Anyone | Also shows the artist's upcoming events |
 | `/events/<path>` | Anyone | A public event: details, its ticket types, and (when signed in) choosing a date and quantity to add free tickets to the cart (story #424) |
 | `/checkout/tickets` | Signed in | Review the ticket lines in the cart, hold them for 15 minutes (with a countdown) and get them. The server places the order and emails the tickets with their QR codes. Free tickets only for now; paid tickets come with the secure checkout (#440) |
 | `/tickets` | Signed in | My tickets: upcoming and past, with each ticket's status, identifier and QR code (story #425) |
