@@ -48,7 +48,7 @@ export default function MobileMenu({ id, open, onClose, isSignedIn, activeHref }
   return (
     <div id={id} className={`tag-mobile-menu${open ? " is-open" : ""}`} hidden={!open}>
       <Link href={BLOOMSCROLL_HREF} className="tag-mobile-menu__bloom tag-g-edge" style={{ "--i": 0 }}>
-        <Image src={BLOOMSCROLL_LOGO} alt="Bloomscroll" width={97} height={18} className="tag-logo" />
+        <Image src={BLOOMSCROLL_LOGO} alt="Bloomscroll, the art feed" width={97} height={18} className="tag-logo" />
       </Link>
       <ul className="tag-mobile-menu__links">
         {NAV_LINKS.map((link, index) => (

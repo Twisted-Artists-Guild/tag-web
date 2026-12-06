@@ -451,11 +451,11 @@ export default function Header() {
         <div className="tag-container">
           <nav className="tag-header__nav" aria-label="Main">
             <div className="tag-header__brands">
-              <Link href="/" className="tag-header__brand" aria-label="Twisted Artists Guild home">
-                <Image src={TAG_LOGO} alt="" width={137} height={34} loading="eager" className="tag-logo" />
+              <Link href="/" className="tag-header__brand">
+                <Image src={TAG_LOGO} alt="Twisted Artists Guild home" width={137} height={34} loading="eager" className="tag-logo" />
               </Link>
-              <Link href={BLOOMSCROLL_HREF} className="tag-header__brand tag-header__wide-only" aria-label="Bloomscroll, the art feed">
-                <Image src={BLOOMSCROLL_LOGO} alt="" width={183} height={34} className="tag-logo" />
+              <Link href={BLOOMSCROLL_HREF} className="tag-header__brand tag-header__wide-only">
+                <Image src={BLOOMSCROLL_LOGO} alt="Bloomscroll, the art feed" width={183} height={34} className="tag-logo" />
               </Link>
             </div>
 
