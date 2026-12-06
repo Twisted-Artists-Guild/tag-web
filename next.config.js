@@ -16,6 +16,8 @@ const localDevStartedAt = process.env.NODE_ENV === "development" ? new Date().to
 
 const nextConfig = {
   output: 'standalone',
+  // Bundle the CommonJS sanitizer and its ESM parser for server-side rendering.
+  transpilePackages: ['sanitize-html', 'htmlparser2'],
   reactStrictMode: true,
   allowedDevOrigins: ['10.0.2.2'],
   env: {
