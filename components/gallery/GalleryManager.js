@@ -593,11 +593,12 @@ function CreditsAdder({ credits, onChange, artists, users, onSave, saving, roleO
   )
 }
 
-export default function GalleryManager({ entityType, entityId, entityLabel, currentUser, basePrefix, lockedRootPrefix, folderKind = "gallery", title = "Gallery Manager", allowVideo, singleImageMode = false, allowDeleteSingleImage = false, showFolderBrowser = false, onFilesChanged, onSaved }) {
+export default function GalleryManager({ entityType, entityId, entityLabel, currentUser, basePrefix, lockedRootPrefix, folderKind = "gallery", title = "Gallery Manager", allowVideo, singleImageMode = false, allowDeleteSingleImage = false, showFolderBrowser = false, onFilesChanged, onSaved, mediaAdapter, onDirtyChange, onBusyChange }) {
   const normalizedFolderKind = String(folderKind || "gallery").trim().toLowerCase()
   const galleryPrefix = basePrefix || getManagedPrefix(entityType, entityId, normalizedFolderKind)
   const startPrefix = lockedRootPrefix || galleryPrefix
   const isVenueMedia = String(entityType || "").toLowerCase() === "venue"
+  const isNewsMedia = String(entityType || "").toLowerCase() === "news"
   // Venues have no ordered gallery in the API: their gallery is the files in the folder, so there is nothing to reorder.
   const canManageOrder = normalizedFolderKind === "gallery" && !isVenueMedia
   const isSingleImageMode = Boolean(singleImageMode)
@@ -664,6 +665,11 @@ export default function GalleryManager({ entityType, entityId, entityLabel, curr
   const [logoHistory, setLogoHistory] = useState([])
   const [logoHistoryLoading, setLogoHistoryLoading] = useState(false)
   const [logoActionLoading, setLogoActionLoading] = useState(false)
+  const mediaDirty = orderDirty || picMetaDirty || picCreditsDirty || videoMetaDirty || videoCreditsDirty || warningsDirty
+  const mediaBusy = uploadLoading || savingOrder || settingAsActive || savingPicMeta || savingPicCredits
+    || savingVideoMeta || savingVideoCredits || savingWarnings || videoSyncing || Boolean(deletingUrl)
+  useEffect(() => { onDirtyChange?.(normalizedFolderKind, mediaDirty) }, [mediaDirty, normalizedFolderKind, onDirtyChange])
+  useEffect(() => { onBusyChange?.(normalizedFolderKind, mediaBusy) }, [mediaBusy, normalizedFolderKind, onBusyChange])
 
   const warningOptions = useMemo(
     () => Object.keys(WARNING_DEFINITIONS).map((key) => ({ key, label: warningKeyToLabel(key) })),
@@ -677,8 +683,8 @@ export default function GalleryManager({ entityType, entityId, entityLabel, curr
   const isContextFolderView = currentPrefix === galleryPrefix
   const galleryLinkedCount = useMemo(() => {
     if (!(canManageOrder && isContextFolderView)) return files.length
-    return files.filter((file) => Boolean(file?.persistedGalleryItemId)).length
-  }, [canManageOrder, isContextFolderView, files])
+    return files.filter((file) => mediaAdapter ? file?.isInGallery === true : Boolean(file?.persistedGalleryItemId)).length
+  }, [canManageOrder, isContextFolderView, files, mediaAdapter])
 
   const selectedSortPosition = useMemo(() => {
     if (!(canManageOrder && isContextFolderView) || !selectedFile) return null
@@ -839,11 +845,16 @@ export default function GalleryManager({ entityType, entityId, entityLabel, curr
         : `/api/${entityType}/byID/${entityId}`
 
       const blobResPromise = fetch(`/api/image/list?container=tagpictures&startPrefix=${encodeURIComponent(startPrefix)}&prefix=${encodeURIComponent(currentPrefix)}`)
-      const entityResPromise = canManageOrder && isContextFolderView ? fetch(entityFetchUrl) : Promise.resolve(null)
+      const entityResPromise = canManageOrder && isContextFolderView
+        ? mediaAdapter ? mediaAdapter.loadGallery() : fetch(entityFetchUrl)
+        : Promise.resolve(null)
 
       const [entityRes, blobRes] = await Promise.all([entityResPromise, blobResPromise])
 
-      const entityData = entityRes?.ok ? await entityRes.json() : null
+      if (mediaAdapter && !blobRes.ok) {
+        throw new Error(getApiErrorMessage(await blobRes.text(), blobRes.status, "load news media"))
+      }
+      const entityData = mediaAdapter ? entityRes : entityRes?.ok ? await entityRes.json() : null
       const galleryItems = canManageOrder && isContextFolderView && Array.isArray(entityData?.gallery?.galleryItems) ? entityData.gallery.galleryItems : []
       const blobData = blobRes.ok ? await blobRes.json() : null
       const remoteFiles = Array.isArray(blobData?.files) ? blobData.files : []
@@ -924,7 +935,7 @@ export default function GalleryManager({ entityType, entityId, entityLabel, curr
     } finally {
       setLoadingFiles(false)
     }
-  }, [canManageOrder, currentPrefix, entityType, entityId, isContextFolderView, onFilesChanged, startPrefix])
+  }, [canManageOrder, currentPrefix, entityType, entityId, isContextFolderView, mediaAdapter, onFilesChanged, startPrefix])
 
   const loadPictureMetadata = useCallback(async () => {
     try {
@@ -1114,6 +1125,7 @@ export default function GalleryManager({ entityType, entityId, entityLabel, curr
       Path: currentPrefix,
       Title: displayFileName(file.name) || null,
       Context: entityType || null,
+      ...(isNewsMedia ? { UserID: currentUserId } : {}),
       Created: nowIso,
       Updated: nowIso,
     }
@@ -1143,7 +1155,7 @@ export default function GalleryManager({ entityType, entityId, entityLabel, curr
     }))
 
     return createdId
-  }, [currentPrefix, entityType, pictureByUrl])
+  }, [currentPrefix, currentUserId, entityType, isNewsMedia, pictureByUrl])
 
   const selectImage = async (file) => {
     setSelectedFile(file)
@@ -1210,11 +1222,7 @@ export default function GalleryManager({ entityType, entityId, entityLabel, curr
 
   const syncVideoToGallery = useCallback(async ({ provider, videoId, sourceUrl, previewImage, embedUrl }) => {
     if (!entityId) return null
-
-    const res = await fetch(`/api/${entityType}/${entityId}/gallery/video`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    const payload = {
         url: sourceUrl,
         embedURL: embedUrl,
         thumbnailURL: previewImage,
@@ -1223,7 +1231,12 @@ export default function GalleryManager({ entityType, entityId, entityLabel, curr
         title: videoMeta.title || null,
         byline: videoMeta.byline || null,
         description: videoMeta.description || null,
-      }),
+      }
+    if (mediaAdapter) return mediaAdapter.addVideo(payload)
+    const res = await fetch(`/api/${entityType}/${entityId}/gallery/video`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
     })
 
     if (!res.ok) {
@@ -1239,7 +1252,7 @@ export default function GalleryManager({ entityType, entityId, entityLabel, curr
       thumbnailURL: saved?.thumbnailURL || saved?.ThumbnailURL || null,
       url: saved?.url || saved?.URL || sourceUrl,
     }
-  }, [entityType, entityId, videoMeta.title, videoMeta.byline, videoMeta.description])
+  }, [entityType, entityId, mediaAdapter, videoMeta.title, videoMeta.byline, videoMeta.description])
 
   const uploadFiles = async (fileList) => {
     let filesToUpload = Array.from(fileList || []).filter(Boolean)
@@ -1247,7 +1260,7 @@ export default function GalleryManager({ entityType, entityId, entityLabel, curr
 
     // Venue pictures are public, so type and size are checked before anything is archived or sent (the server checks again).
     const rejected = []
-    if (isVenueMedia) {
+    if (isVenueMedia || isNewsMedia) {
       filesToUpload = filesToUpload.filter((file) => {
         const problem = validateVenueImage({ name: file.name, type: file.type, size: file.size, folder: normalizedFolderKind })
         if (problem) rejected.push(problem)
@@ -1314,6 +1327,14 @@ export default function GalleryManager({ entityType, entityId, entityLabel, curr
     if (errors.length) setUploadError(errors.join(" | "))
 
     if (uploaded.length) {
+      if (mediaAdapter && isSingleImageMode) {
+        try {
+          const pictureId = await ensurePictureRecord(uploaded[uploaded.length - 1])
+          await mediaAdapter.setImage(pictureId, normalizedFolderKind)
+        } catch (error) {
+          setUploadError([...errors, error.message].join(" | "))
+        }
+      }
       setUploadMessage(`Uploaded ${uploaded.length} file${uploaded.length > 1 ? "s" : ""}`)
       if (entityType === "listing") {
         invalidateEntityImageCache(entityType, entityId, normalizedFolderKind)
@@ -1368,6 +1389,10 @@ export default function GalleryManager({ entityType, entityId, entityLabel, curr
         }),
     }
 
+    if (mediaAdapter) {
+      await mediaAdapter.saveGallery(payload)
+      return
+    }
     const res = await fetch(`/api/${entityType}/${entityId}/gallery/order`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -1378,7 +1403,7 @@ export default function GalleryManager({ entityType, entityId, entityLabel, curr
       const errorData = await res.json().catch(() => ({}))
       throw new Error(errorData?.message || errorData?.error || "Failed to save gallery order")
     }
-  }, [canManageOrder, entityId, entityType, ensurePictureRecord])
+  }, [canManageOrder, entityId, entityType, ensurePictureRecord, mediaAdapter])
 
   const handleArchive = async (file) => {
     if (!file || file?.isVideoPreview) return
@@ -1649,6 +1674,7 @@ export default function GalleryManager({ entityType, entityId, entityLabel, curr
           Path: galleryPrefix,
           Title: `${folderDisplayName} Active`,
           Context: entityType || null,
+          ...(isNewsMedia ? { UserID: currentUserId } : {}),
           Created: nowIso,
           Updated: nowIso,
         }
@@ -1676,6 +1702,10 @@ export default function GalleryManager({ entityType, entityId, entityLabel, curr
 
       if ((normalizedFolderKind === "profile" || normalizedFolderKind === "cover") && !pictureId) {
         throw new Error(`Unable to resolve PictureID for active ${normalizedFolderKind} image`)
+      }
+
+      if (mediaAdapter && (normalizedFolderKind === "profile" || normalizedFolderKind === "cover")) {
+        await mediaAdapter.setImage(pictureId, normalizedFolderKind)
       }
 
       if (normalizedFolderKind === "logo") {

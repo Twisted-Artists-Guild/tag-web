@@ -46,13 +46,7 @@ export default function StaffTagBlogManage({ blogs = [], isAdminUser = false }) 
 			return;
 		}
 
-		const confirmed = window.confirm(
-			`Delete post \"${blog.title || "Untitled"}\"? This cannot be undone.`
-		);
-
-		if (!confirmed) {
-			return;
-		}
+		if (!window.confirm(`Delete post "${blog.title || "Untitled"}"? This cannot be undone.`)) return;
 
 		setDeleteError("");
 		setDeletingBlogId(blog.blogID);
@@ -68,11 +62,12 @@ export default function StaffTagBlogManage({ blogs = [], isAdminUser = false }) 
 
 			if (!response.ok) {
 				const responseData = await response.json().catch(() => ({}));
-				throw new Error(responseData?.message || responseData?.error || `Delete failed with status ${response.status}`);
+				throw new Error(responseData?.title || responseData?.message || responseData?.error || `Delete failed with status ${response.status}`);
 			}
 
 			setBlogList((prev) => prev.filter((item) => item.blogID !== blog.blogID));
 		} catch (error) {
+			console.error("Failed to delete blog:", error);
 			setDeleteError(error.message || "Delete failed.");
 		} finally {
 			setDeletingBlogId(null);

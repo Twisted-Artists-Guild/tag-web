@@ -16,6 +16,7 @@ import TagSEO from "@/components/TagSEO";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/pages/api/auth/[...nextauth]";
 import { isAdmin, isArtist, isStaff } from "@/utils/authHelpers";
+import serverFetch from "@/libs/serverFetch";
 
 export default function Portal_Artist({ canViewBoardPortal }) {
 	const pageMetaData = {
@@ -32,6 +33,12 @@ export default function Portal_Artist({ canViewBoardPortal }) {
 	};
 
 	const portalLinks = [
+		{
+			href: "/portal/news",
+			title: "News Editorial Hub",
+			description: "Manage drafts, review author applications, make editorial changes, and publish news.",
+			badge: "Editorial",
+		},
 		{
 			href: "/portal/user",
 			title: "User Portal",
@@ -137,9 +144,16 @@ export async function getServerSideProps(context) {
 	}
 
 	if (!isArtist(session) && !isStaff(session) && !isAdmin(session)) {
-		return {
-			notFound: true,
-		};
+		const response = await serverFetch("/news/access", { headers: { cookie: context.req.headers.cookie || "" } });
+		if (!response.ok) {
+			console.error("Failed to check news portal access:", response.status);
+			throw new Error("Unable to verify portal access.");
+		}
+		const access = await response.json();
+		if (!access.canCreate && !access.canEdit && !access.canPublish && !access.canReviewApplications) {
+			return { notFound: true };
+		}
+		return { redirect: { destination: "/portal/news", permanent: false } };
 	}
 
 	return {

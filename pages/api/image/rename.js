@@ -12,6 +12,7 @@
 import { BlobServiceClient } from "@azure/storage-blob"
 import serverFetch from "@/libs/serverFetch"
 import { authorizeVenueMediaChange, getVenueMediaTarget, isAllowedVenueImageName } from "@/utils/venue-media"
+import { authorizeNewsMediaChange, getNewsMediaTarget } from "@/utils/news-workflow"
 
 export default async function handler(req, res) {
 	if (req.method !== "POST") {
@@ -38,8 +39,10 @@ export default async function handler(req, res) {
 	if (!authorization.ok) {
 		return res.status(authorization.status).json({ error: authorization.error })
 	}
+	const newsAuthorization = await authorizeNewsMediaChange({ req, blobNames: [oldName, newName], container, fetchApi: serverFetch })
+	if (!newsAuthorization.ok) return res.status(newsAuthorization.status).json({ error: newsAuthorization.error })
 
-	if (getVenueMediaTarget(newName, container) && !isAllowedVenueImageName(newName)) {
+	if ((getVenueMediaTarget(newName, container) || getNewsMediaTarget(newName, container)) && !isAllowedVenueImageName(newName)) {
 		return res.status(400).json({ error: "Only JPG, PNG, GIF and WebP images can be kept in a venue's media folders." })
 	}
 
@@ -80,6 +83,29 @@ export default async function handler(req, res) {
 
 		if (copyStatus !== "success") {
 			return res.status(500).json({ error: "Copy operation failed" })
+		}
+
+		if (getNewsMediaTarget(oldName, container) || getNewsMediaTarget(newName, container)) {
+			const headers = {
+				cookie: req.headers.cookie || "",
+				...(req.headers.authorization ? { Authorization: req.headers.authorization } : {}),
+			}
+			const pictureResponse = await serverFetch(`/picture/by-url?url=${encodeURIComponent(oldBlobClient.url)}`, { headers })
+			if (!pictureResponse.ok && pictureResponse.status !== 404) {
+				throw new Error(`Unable to resolve the news picture being moved (${pictureResponse.status}).`)
+			}
+			if (pictureResponse.ok) {
+				const picture = await pictureResponse.json()
+				const updateResponse = await serverFetch(`/picture/${picture.pictureID}`, {
+					method: "PUT",
+					headers: { ...headers, "Content-Type": "application/json" },
+					body: JSON.stringify({
+						...picture, url: newBlobClient.url, normalizedURL: newBlobClient.url.toLowerCase(),
+						path: newName.slice(0, newName.lastIndexOf("/") + 1), updated: new Date().toISOString(),
+					}),
+				})
+				if (!updateResponse.ok) throw new Error(`Unable to update the moved news picture (${updateResponse.status}).`)
+			}
 		}
 
 		// Delete old blob
