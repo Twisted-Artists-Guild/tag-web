@@ -14,6 +14,7 @@ import { CARD_SHELL_CLASS } from "@/components/cards/sizes/panel-layout";
 import MediaCreditsCard from "@/components/forms/media-credits";
 import ContentTags, { ContentWarningMediaGate } from "@/components/social/ContentTags";
 import { useMemo, useState } from "react";
+import { stripHtmlText } from "@/components/security/sanitize";
 
 const NAV_MODES = {
 	hover: {
@@ -33,7 +34,7 @@ const NAV_MODES = {
 	auto: {
 		autoPlay: true,
 		showNav: false,
-		showPlayButton: false,
+		showPlayButton: true,
 		showFullscreenButton: false,
 		showControlsOnHover: false,
 	},
@@ -118,13 +119,17 @@ const PhotoGallery = ({
 	const imageList = useMemo(() => (Array.isArray(images) ? images : images ? [images] : []), [images]);
 	const galleryItems = useMemo(
 		() =>
-			imageList.map((image) => {
+			imageList.map((image, index) => {
 				if (typeof image === "string") {
-					return { original: image, thumbnail: image };
+					const alt = `Gallery image ${index + 1}`;
+					return { original: image, thumbnail: image, originalAlt: alt, thumbnailAlt: alt };
 				}
 
+				const originalAlt = image?.originalAlt ?? image?.altText ?? image?.alt ??
+					(stripHtmlText(image?.title || image?.description) || `Gallery image ${index + 1}`);
+				const thumbnailAlt = image?.thumbnailAlt ?? originalAlt;
 				if (image?.original) {
-					const normalized = { ...image };
+					const normalized = { ...image, originalAlt, thumbnailAlt };
 					if (isVideoMedia(normalized)) {
 						const embedUrl = toEmbedUrl(normalized);
 						if (embedUrl) {
@@ -132,7 +137,7 @@ const PhotoGallery = ({
 								<div className="custom-gallery-video-frame">
 									<iframe
 										src={embedUrl}
-										title={normalized.description || "Embedded video"}
+										title={stripHtmlText(normalized.title || normalized.description || normalized.altText) || "Embedded video"}
 										className="custom-gallery-video-iframe"
 										frameBorder="0"
 										allow="autoplay; fullscreen; picture-in-picture"
@@ -149,10 +154,14 @@ const PhotoGallery = ({
 				const normalized = {
 					original: fallback,
 					thumbnail: image?.thumbnail || fallback,
+					originalAlt,
+					thumbnailAlt,
 					mediaType: image?.mediaType,
 					sourceURL: image?.sourceURL,
 					embedURL: image?.embedURL,
 					description: image?.description,
+					title: image?.title,
+					altText: image?.altText,
 					attribution: image?.attribution,
 					photographer: image?.photographer,
 					copyright: image?.copyright,
@@ -167,7 +176,7 @@ const PhotoGallery = ({
 							<div className="custom-gallery-video-frame">
 								<iframe
 									src={embedUrl}
-									title={normalized.description || "Embedded video"}
+									title={stripHtmlText(normalized.title || normalized.description || normalized.altText) || "Embedded video"}
 									className="custom-gallery-video-iframe"
 									frameBorder="0"
 									allow="autoplay; fullscreen; picture-in-picture"
@@ -381,11 +390,11 @@ const PhotoGallery = ({
 					.custom-gallery .image-gallery-thumbnails-wrapper {
 						margin-top: 1rem;
 					}
-					.custom-gallery-host--controls-hidden .image-gallery-left-nav,
-					.custom-gallery-host--controls-hidden .image-gallery-right-nav,
-					.custom-gallery-host--controls-hidden .image-gallery-fullscreen-button,
-					.custom-gallery-host--controls-hidden .image-gallery-play-button,
-					.custom-gallery-host--controls-hidden .image-gallery-custom-info-control {
+					.custom-gallery-host--controls-hidden:not(:focus-within) .image-gallery-left-nav,
+					.custom-gallery-host--controls-hidden:not(:focus-within) .image-gallery-right-nav,
+					.custom-gallery-host--controls-hidden:not(:focus-within) .image-gallery-fullscreen-button,
+					.custom-gallery-host--controls-hidden:not(:focus-within) .image-gallery-play-button,
+					.custom-gallery-host--controls-hidden:not(:focus-within) .image-gallery-custom-info-control {
 						opacity: 0;
 						pointer-events: none;
 					}
@@ -466,11 +475,11 @@ const PhotoGallery = ({
 				.custom-gallery .image-gallery-thumbnails-wrapper {
 					margin-top: 1rem;
 				}
-				.custom-gallery-host--controls-hidden .image-gallery-left-nav,
-				.custom-gallery-host--controls-hidden .image-gallery-right-nav,
-				.custom-gallery-host--controls-hidden .image-gallery-fullscreen-button,
-				.custom-gallery-host--controls-hidden .image-gallery-play-button,
-				.custom-gallery-host--controls-hidden .image-gallery-custom-info-control {
+				.custom-gallery-host--controls-hidden:not(:focus-within) .image-gallery-left-nav,
+				.custom-gallery-host--controls-hidden:not(:focus-within) .image-gallery-right-nav,
+				.custom-gallery-host--controls-hidden:not(:focus-within) .image-gallery-fullscreen-button,
+				.custom-gallery-host--controls-hidden:not(:focus-within) .image-gallery-play-button,
+				.custom-gallery-host--controls-hidden:not(:focus-within) .image-gallery-custom-info-control {
 					opacity: 0;
 					pointer-events: none;
 				}

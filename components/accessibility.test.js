@@ -5,7 +5,7 @@ import { createRequire } from 'node:module'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-function loadJsx(path, modules = {}) {
+function loadJsx(path, modules = {}, exportName = 'default') {
   const require = createRequire(import.meta.url)
   const babel = require('next/dist/compiled/babel/core')
   const source = readFileSync(new URL(path, import.meta.url), 'utf8')
@@ -19,7 +19,7 @@ function loadJsx(path, modules = {}) {
   new Function('require', 'module', 'exports', compiled.code)(
     (name) => modules[name] || require(name), output, output.exports,
   )
-  return output.exports.default
+  return output.exports[exportName]
 }
 
 function assertLabelTargets(html, expectedCount) {
@@ -119,4 +119,107 @@ test('loaded cost calculator fields, row actions, help text, and expanded sectio
   const descriptions = [...html.matchAll(/aria-describedby="([^"]+)"/g)]
   assert.equal(descriptions.length, 3)
   for (const [, id] of descriptions) assert.ok(html.includes(`<p class="label" id="${id}">`))
+})
+
+test('rich text retains authored link names and video titles while still rejecting unsafe attributes and embeds', () => {
+  const sanitizeDefaultHtml = loadJsx('./security/sanitize.js', {}, 'sanitizeDefaultHtml')
+  const sanitizeCardHtml = loadJsx('./security/sanitize.js', {}, 'sanitizeCardHtml')
+  const link = '<a href="https://example.com" target="_blank" aria-label="Artist portfolio" title="Portfolio" onclick="alert(1)">Visit</a>'
+  for (const sanitize of [sanitizeDefaultHtml, sanitizeCardHtml]) {
+    const html = sanitize(link)
+    assert.match(html, /aria-label="Artist portfolio"/)
+    assert.match(html, /title="Portfolio"/)
+    assert.match(html, /rel="noopener noreferrer"/)
+    assert.doesNotMatch(html, /onclick/)
+  }
+  const html = sanitizeDefaultHtml(
+    '<iframe src="https://player.vimeo.com/video/123" title="Making the sculpture"></iframe>' +
+    '<iframe src="https://www.youtube.com/embed/abcdefghijk" title=" "></iframe>' +
+    '<iframe src="https://untrusted.example/embed" onload="alert(1)"></iframe>',
+  )
+  assert.match(html, /title="Making the sculpture"/)
+  assert.match(html, /title="Embedded video"/)
+  assert.doesNotMatch(html, /untrusted\.example|onload/)
+})
+
+const PhotoGallery = loadJsx('./cards/card_photoGallery.js', {
+  'react-image-gallery/styles/image-gallery.css': {},
+  '@/components/cards/sizes/panel-layout': { CARD_SHELL_CLASS: '' },
+  '@/components/forms/media-credits': () => null,
+  '@/components/social/ContentTags': {
+    __esModule: true,
+    default: () => null,
+    ContentWarningMediaGate: ({ children }) => children,
+  },
+  '@/components/security/sanitize': { stripHtmlText: loadJsx('./security/sanitize.js', {}, 'stripHtmlText') },
+})
+
+test('dynamic gallery images use API descriptions for originals and thumbnails and preserve decorative alternatives', () => {
+  const images = [
+    { original: 'https://example.com/artist.jpg', thumbnail: 'https://example.com/artist.jpg', altText: 'Artist-built sculpture' },
+    { url: 'https://example.com/canvas.jpg', altText: 'Hand-painted canvas', thumbnailAlt: 'Canvas thumbnail' },
+    { original: 'https://example.com/decorative.jpg', originalAlt: '', altText: 'Do not override decorative' },
+    'https://example.com/legacy.jpg',
+    { url: 'https://example.com/portrait.jpg', description: '<p>Studio <em>portrait</em></p>' },
+  ]
+  const html = renderToStaticMarkup(React.createElement(PhotoGallery, { images, navigationMode: 'manual' }))
+  const renderedImages = [...html.matchAll(/<img\b[^>]*>/g)].map(([tag]) => tag)
+  const imageTag = (src, className) => renderedImages.find(tag => tag.includes(`src="${src}"`) && tag.includes(`class="${className}"`))
+  assert.match(imageTag(images[0].original, 'image-gallery-image'), /alt="Artist-built sculpture"/)
+  assert.match(imageTag(images[0].original, 'image-gallery-thumbnail-image'), /alt="Artist-built sculpture"/)
+  assert.match(imageTag(images[1].url, 'image-gallery-image'), /alt="Hand-painted canvas"/)
+  assert.match(imageTag(images[1].url, 'image-gallery-thumbnail-image'), /alt="Canvas thumbnail"/)
+  assert.match(imageTag(images[2].original, 'image-gallery-image'), /alt=""/)
+  assert.match(imageTag(images[3], 'image-gallery-image'), /alt="Gallery image 4"/)
+  assert.match(imageTag(images[4].url, 'image-gallery-image'), /alt="Studio portrait"/)
+})
+
+test('auto-playing dynamic galleries expose a play and pause control', () => {
+  const html = renderToStaticMarkup(React.createElement(PhotoGallery, {
+    images: ['https://example.com/one.jpg', 'https://example.com/two.jpg'],
+    navigationMode: 'auto',
+  }))
+  assert.match(html, /aria-label="Play or Pause Slideshow"/)
+})
+
+test('dynamic gallery video frames use plain-text titles from media metadata', () => {
+  const html = renderToStaticMarkup(React.createElement(PhotoGallery, {
+    images: [
+      { original: 'https://example.com/one.jpg', mediaType: 'video', embedURL: 'https://player.vimeo.com/video/123', description: '<p>Sculpting <em>process</em></p>' },
+      { url: 'https://example.com/two.jpg', mediaType: 'video', embedURL: 'https://www.youtube.com/embed/abcdefghijk', title: 'Painting <em>process</em>' },
+    ],
+  }))
+  assert.match(html, /title="Sculpting process"/)
+  assert.match(html, /title="Painting process"/)
+})
+
+test('dynamic news pages keep the layout as the only main landmark, including the unavailable-story state', () => {
+  const empty = () => null
+  const modules = {
+    'next/image': empty,
+    'next/link': ({ children, ...props }) => React.createElement('a', props, children),
+    '@/components/TagSEO': empty,
+    '@/components/cards/card_news': { __esModule: true, default: empty, NewsCredit: empty },
+    '@/components/cards/card_photoGallery': empty,
+    '@/components/security/sanitize': {
+      stripHtmlText: loadJsx('./security/sanitize.js', {}, 'stripHtmlText'),
+      sanitizeDefaultHtml: loadJsx('./security/sanitize.js', {}, 'sanitizeDefaultHtml'),
+    },
+    '@/libs/serverFetch': () => assert.fail('Rendering must not fetch news'),
+    '@/components/page-management-panel': empty,
+  }
+  const News = loadJsx('../pages/news/index.js', modules)
+  const NewsStory = loadJsx('../pages/news/[slug].js', modules)
+  const pages = [
+    React.createElement(News, { items: [], nextCursor: null }),
+    React.createElement(NewsStory, {
+      story: { title: 'News story', path: 'news-story', byline: 'Summary', author: { name: 'Writer' }, publishedAt: '2026-01-01T00:00:00Z' },
+      body: '<p>Story</p>',
+    }),
+    React.createElement(NewsStory, { error: 'Story unavailable' }),
+  ]
+  for (const page of pages) {
+    const html = renderToStaticMarkup(React.createElement('main', null, page))
+    assert.equal([...html.matchAll(/<main\b/g)].length, 1)
+  }
 })

@@ -50,7 +50,7 @@ export default function News({ items, nextCursor, error }) {
         </p>
         <Link href="/news/about" className="btn btn-outline mt-8">Learn more about The Arts Record</Link>
       </section>
-      <main className="container mx-auto px-4 py-8 flex-1 w-full">
+      <div className="container mx-auto px-4 py-8 flex-1 w-full">
         {/* News Service Section */}
         <section>
           <h2 className="text-2xl font-bold mb-4 text-primary text-center">
@@ -82,7 +82,7 @@ export default function News({ items, nextCursor, error }) {
             </nav>
           )}
         </section>
-      </main>
+      </div>
     </div>
     
   )
