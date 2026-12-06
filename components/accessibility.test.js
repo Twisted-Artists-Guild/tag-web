@@ -31,6 +31,45 @@ function assertLabelTargets(html, expectedCount) {
   }
 }
 
+test('events landing page summarizes its offerings without promotional sections and retains discovery navigation', () => {
+  let metadata
+  let discoveryProps
+  const EventsLanding = loadJsx('../pages/events/index.js', {
+    'next/router': { useRouter: () => ({ query: {}, isReady: true }) },
+    'next/link': ({ children, ...props }) => React.createElement('a', props, children),
+    'next/image': ({ src, alt }) => React.createElement('img', { src, alt }),
+    '@/components/TagSEO': ({ metadataProp }) => {
+      metadata = metadataProp
+      return null
+    },
+    '@/components/events/EventDiscoveryList': (props) => {
+      discoveryProps = props
+      return React.createElement('div', { 'data-testid': 'event-discovery' })
+    },
+    '@/utils/stockPhotos': { getRandomStockPhotoByCategory: () => '' },
+    '@/utils/event-discovery': {
+      parseDiscoveryQuery: () => ({}),
+      buildPageQuery: () => ({}),
+    },
+  })
+  const html = renderToStaticMarkup(React.createElement(EventsLanding))
+  const headings = [...html.matchAll(/<h2\b[^>]*>(.*?)<\/h2>/g)].map((match) => match[1])
+  for (const heading of ['Our Vision', 'Performance Art', 'Academic Support', 'Ready to Experience the Art?', 'What Attendees Say']) {
+    assert.equal(headings.includes(heading), false, `${heading} section removed`)
+  }
+  assert.ok(headings.includes('Upcoming Events'))
+  assert.match(metadata.description, /DJs.*bands.*dance troupes/)
+  assert.match(metadata.description, /exhibitions.*classes.*workshops/)
+  assert.ok(metadata.description.split(/\s+/).length <= 25, 'Description stays brief')
+  assert.equal(metadata.og.description, metadata.description)
+  assert.ok(html.includes(metadata.description), 'Visible introduction matches metadata')
+  assert.match(html, /id="browse"/)
+  assert.match(html, /data-testid="event-discovery"/)
+  assert.equal(typeof discoveryProps.onFiltersChange, 'function')
+  assert.match(html, /href="#browse"/)
+  assert.match(html, /href="\/events\/calendar"/)
+})
+
 test('shipping and billing address labels target distinct controls, and cart quantity buttons have names', () => {
   let stateIndex = 0
   const empty = () => null
