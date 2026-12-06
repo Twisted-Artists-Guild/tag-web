@@ -45,6 +45,24 @@ Website: `STRIPE_PUBLIC_KEY`, `STRIPE_SECRET_KEY`, the Azure Communication Servi
 (see [env.md](./env.md)). API: `TicketQr` signing key, `Stripe:SecretKey`, `Stripe:WebhookSecret`; run the SQL scripts `332`, `420` to `427`
 and `440` first (see the API doc). Add the Stripe webhook `https://<api-host>/api/webhooks/stripe/tickets` for `payment_intent.succeeded`.
 
+## Test data
+
+Two optional scripts in the API repo's `sql_scripts/` (local or test databases only, never production), each with a `_remove` twin:
+`424_sample_events.sql` (six upcoming events: free, weekly, paid tiers, not yet on sale, draft, cancelled) and `441_sample_event_activity.sql`
+(sold tickets, check-ins and more). What `441` gives you to try on the UI:
+
+| Event (`sample-activity-...`) | Try this |
+| --- | --- |
+| `past-concert` | Owner/staff: the Attendance and sales panel (8 tickets, 5 checked in, 2 no-shows, 1 refunded, paid revenue and fees, 1 repeat attendee). Staff: `/portal/staff/events` shows a ledger-failure warning with Try again |
+| `past-workshop` | Free past event: attendance and no-show rates |
+| `starting-soon` | Starts 25 minutes after you ran the script. Sign in as user 2 (staff, MANISH): My tickets shows 2 tickets with QR codes; the 30 minute reminder appears in the bell within a minute (API running). User 3 (Check-in role) can open `/check-in/<eventId>` and scan; user 1 (Read-only) can view but gets "Only event admins can see the numbers." |
+| `tomorrow-show` | User 2 has a ticket; the 24 hour reminder appears |
+| `sold-out-show` | Capacity 3, all sold: the page shows Sold out |
+| `paid-upcoming` | No tickets sold: buy General ($15) and VIP ($40) with Stripe test cards |
+
+Buyers are existing users 1 to 6; users 1, 2 and 3 can sign in locally. Sample paid orders use made-up payment ids, so refunding them through
+Stripe fails; to test a refund make a real test-mode purchase on `paid-upcoming` first.
+
 ## Testing on the website
 
 You need: a **staff** account, a **normal** account (the buyer), a venue you own, and Stripe in **test mode**. Optional sample events:
