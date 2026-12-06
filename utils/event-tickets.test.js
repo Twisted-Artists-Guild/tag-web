@@ -4,6 +4,9 @@ import {
   addTicketToCart,
   buildTicketRequest,
   canCheckout,
+  cartNeedsPayment,
+  isPaymentIntentId,
+  startTicketPayment,
   describeTierForBuyer,
   formatCountdown,
   loadTicketCart,
@@ -25,7 +28,7 @@ test('a tier says whether it can be bought now, and why not', () => {
   assert.deepEqual(describeTierForBuyer(tier({ remaining: 0 })), { buyable: false, note: 'Sold out' })
   assert.deepEqual(describeTierForBuyer(tier({ remaining: 0, sold: 0 })), { buyable: false, note: 'No tickets available' })
   assert.equal(describeTierForBuyer(tier({ onSale: false })).buyable, false)
-  assert.match(describeTierForBuyer(tier({ priceCents: 1500 })).note, /coming soon/)
+  assert.deepEqual(describeTierForBuyer(tier({ priceCents: 1500 })), { buyable: true, note: '8 left' })
 })
 
 test('the most one order can hold is the purchase limit or what is left, whichever is smaller', () => {
@@ -56,7 +59,7 @@ test('the choice needs a ticket, a date for a recurring event, and a sensible qu
   assert.ok(validateSelection({ selection: { typeId: 1, quantity: 5 }, types, dated: false }).quantity)
   assert.ok(validateSelection({ selection: { typeId: 1, quantity: 1.5 }, types, dated: false }).quantity)
   assert.equal(validateSelection({ selection: { typeId: 2, quantity: 1 }, types, dated: false }).typeId, 'Sold out')
-  assert.match(validateSelection({ selection: { typeId: 3, quantity: 1 }, types, dated: false }).typeId, /coming soon/)
+  assert.deepEqual(validateSelection({ selection: { typeId: 3, quantity: 1 }, types, dated: false }), {})
 })
 
 test('the request leaves the date out for a one-time event', () => {
@@ -122,4 +125,30 @@ test('refusals say why, signed-out visitors are told to sign in, and a network f
   const down = await loadTicketCart({ fetchFn: async () => { throw new Error('offline') } })
   assert.equal(down.ok, false)
   assert.match(down.message, /connection/)
+})
+
+test('paid carts are paid for first, with the server starting the payment and no amount sent', async () => {
+  assert.equal(cartNeedsPayment([{ priceCents: 0, quantity: 2 }]), false)
+  assert.equal(cartNeedsPayment([{ priceCents: 1500, quantity: 1 }]), true)
+  assert.equal(isPaymentIntentId('pi_3Abc123_xyz'), true)
+  assert.equal(isPaymentIntentId('pi_'), false)
+  assert.equal(isPaymentIntentId('cs_test_123456'), false)
+
+  let sent
+  const started = await startTicketPayment({
+    fetchFn: async (path, init) => {
+      sent = { path, init }
+      return new Response(JSON.stringify({ PaymentIntentId: 'pi_3Abc123', ClientSecret: 'pi_3Abc123_secret_x', AmountCents: 5000 }), { status: 200 })
+    },
+  })
+  assert.equal(sent.path, '/api/cart/tickets/payment')
+  assert.equal(sent.init.body, undefined)
+  assert.deepEqual(started.data, { clientSecret: 'pi_3Abc123_secret_x', paymentIntentId: 'pi_3Abc123', amountCents: 5000 })
+
+  const bad = await startTicketPayment({ fetchFn: async () => new Response(JSON.stringify({ PaymentIntentId: 'nope', ClientSecret: 'x' }), { status: 200 }) })
+  assert.equal(bad.ok, false)
+
+  let body
+  await placeTicketOrder({ paymentIntentId: 'pi_3Abc123', fetchFn: async (_path, init) => { body = init.body; return new Response('{}', { status: 200 }) } })
+  assert.deepEqual(JSON.parse(body), { paymentIntentId: 'pi_3Abc123' })
 })

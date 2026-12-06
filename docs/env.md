@@ -21,6 +21,7 @@ This document lists all environment variables used by the application. **Do not 
 - `STRIPE_PUBLIC_KEY` — Stripe publishable key
 - `STRIPE_SECRET_KEY` — Stripe secret key
 - `STRIPE_WEBHOOK_SECRET` — Stripe webhook signing secret
+- The **API** (tag-api) also needs `Stripe:SecretKey` and `Stripe:WebhookSecret` (user secrets or environment, never committed) for paid tickets; its webhook endpoint is `POST /api/webhooks/stripe/tickets` on the API host, event `payment_intent.succeeded`.
 
 ## Postgres Auth DB
 - `DATABASE_HOST` — Database host (e.g., tag-dev-flexdb.postgres.database.azure.com)

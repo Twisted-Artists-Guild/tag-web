@@ -13,9 +13,11 @@ import Link from "next/link"
 import { useSession } from "next-auth/react"
 import { useCallback, useEffect, useState } from "react"
 import TagSEO from "@/components/TagSEO"
+import TicketPaymentForm from "@/components/events/TicketPaymentForm"
 import { formatPrice } from "@/utils/event-ticket-types"
 import {
   canCheckout,
+  cartNeedsPayment,
   formatCountdown,
   loadTicketCart,
   placeTicketOrder,
@@ -33,7 +35,8 @@ const pageMetaData = {
   robots: "noindex, nofollow",
 }
 
-// Free tickets only for now. Starting the page holds the tickets for 15 minutes so nobody else can take them while you decide.
+// Starting the page holds the tickets for 15 minutes so nobody else can take them while you decide. Free tickets are taken with one click;
+// paid ones are paid by card first, and the server checks the payment before it issues them.
 export default function TicketCheckoutPage() {
   const { status } = useSession()
   const [state, setState] = useState({ loading: true, error: "", lines: [], expiresAt: "", holdError: "" })
@@ -90,9 +93,9 @@ export default function TicketCheckoutPage() {
     setBusy(false)
   }
 
-  const place = async () => {
+  const place = async (paymentIntentId = "") => {
     setBusy(true)
-    const result = await placeTicketOrder()
+    const result = await placeTicketOrder({ paymentIntentId })
     setBusy(false)
     if (result.ok) {
       setDone({
@@ -101,9 +104,14 @@ export default function TicketCheckoutPage() {
         emailed: result.data?.emailed === true,
       })
     } else {
-      setState((previous) => ({ ...previous, holdError: result.message }))
+      // After a payment the money is taken even if getting the tickets failed; Stripe also tells the server, which finishes the order.
+      const message = paymentIntentId ? `${result.message} Your payment went through, so your tickets will appear in My tickets shortly. Please don't pay again.` : result.message
+      setState((previous) => ({ ...previous, holdError: message }))
     }
   }
+
+  const paymentFailed = (message) => setState((previous) => ({ ...previous, holdError: message }))
+  const needsPayment = cartNeedsPayment(state.lines)
 
   const countdown = formatCountdown(state.expiresAt, now)
   const expired = Boolean(state.expiresAt) && !countdown
@@ -161,8 +169,11 @@ export default function TicketCheckoutPage() {
 
                 <div className="flex flex-wrap gap-2">
                   {canCheckout(state.lines) && !state.expiresAt || expired ? <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={reload}>Hold my tickets</button> : null}
-                  <button type="button" className="btn btn-primary btn-sm" disabled={busy || !canCheckout(state.lines)} onClick={place}>Get my tickets</button>
+                  {!needsPayment ? <button type="button" className="btn btn-primary btn-sm" disabled={busy || !canCheckout(state.lines)} onClick={() => place()}>Get my tickets</button> : null}
                 </div>
+                {needsPayment && state.expiresAt && !expired && canCheckout(state.lines) ? (
+                  <TicketPaymentForm amountCents={summary.total} disabled={busy} onBusy={setBusy} onPaid={place} onError={paymentFailed} />
+                ) : null}
               </>
             ) : null}
           </div>
