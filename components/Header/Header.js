@@ -23,7 +23,6 @@ import Image from "next/image"
 import NotificationsDropdown from "@/components/Header/NotificationsDropdown" // Keep as dropdown for now
 import MessagesApplet from "@/components/Header/MessagesApplet" // The new message applet
 import BugReportControl from "@/components/forms/bug-report"
-import PalettePicker from "@/components/Header/PalettePicker"
 import MobileMenu from "@/components/Header/MobileMenu"
 import { buildHeaderNotifications } from "@/components/Header/notification-items"
 import { loadEventNotifications, markAllEventNotificationsRead } from "@/utils/event-notifications"
@@ -46,7 +45,6 @@ export default function Header() {
   const [includeSelfActions, setIncludeSelfActions] = useState(true)
   const [initialConversationId, setInitialConversationId] = useState(null)
   const [isLoginOpen, setIsLoginOpen] = useState(false)
-  const [isPaletteOpen, setIsPaletteOpen] = useState(false)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [contextSnapshot, setContextSnapshot] = useState({
     activeContext: null,
@@ -213,7 +211,6 @@ export default function Header() {
     setIsNotificationsDropdownOpen(false)
     setIsMessageAppletOpen(false)
     setIsLoginOpen(false)
-    setIsPaletteOpen(false)
     setIsMenuOpen(false)
   }
 
@@ -239,18 +236,6 @@ export default function Header() {
     if (!isLoginOpen) closeAllPopups()
     setIsLoginOpen((open) => !open)
   }
-
-  const togglePalette = useCallback(() => {
-    setIsPaletteOpen((open) => {
-      if (!open) {
-        setIsNotificationsDropdownOpen(false)
-        setIsMessageAppletOpen(false)
-        setIsLoginOpen(false)
-        setIsMenuOpen(false)
-      }
-      return !open
-    })
-  }, [])
 
   const closeMenu = useCallback(() => setIsMenuOpen(false), [])
 
@@ -488,10 +473,6 @@ export default function Header() {
 
               <span className="tag-header__bug">
                 <BugReportControl />
-              </span>
-
-              <span className="tag-header__wide-only">
-                <PalettePicker isOpen={isPaletteOpen} onToggle={togglePalette} />
               </span>
 
               {/* Notifications & Messages - Only if user logged in */}

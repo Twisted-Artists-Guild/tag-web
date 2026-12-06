@@ -24,6 +24,29 @@ export const ARTIST_REGISTRATION_STEPS = {
   PUBLIC_CONTACTS: "added_contacts",
 };
 
+export function getNextArtistJoinStep(artist, workflowSummary) {
+  const steps = Array.isArray(workflowSummary?.steps) ? workflowSummary.steps : [];
+  const completed = new Set(
+    steps.filter((step) => Boolean(step?.isCompleted))
+      .map((step) => String(step?.stepKey || "").trim().toLowerCase())
+  );
+  const hasBusinessDetails = [
+    artist?.city ?? artist?.City,
+    artist?.stateOrProvince ?? artist?.StateOrProvince,
+    artist?.zipCode ?? artist?.ZipCode ?? artist?.postalCode ?? artist?.PostalCode,
+    artist?.country ?? artist?.Country,
+  ].every((value) => Boolean(String(value ?? "").trim()));
+
+  if (!completed.has("accepted_tc")) return 1;
+  if (!completed.has("reserved_slug")) return 2;
+  if (!completed.has("added_bio")) return 3;
+  if (!hasBusinessDetails) return 4;
+  if (!completed.has("uploaded_photos")) return 5;
+  if (!completed.has("private_contacts")) return 6;
+  if (!completed.has("added_contacts")) return 7;
+  return 8;
+}
+
 function canUseStorage() {
   return typeof window !== "undefined" && typeof window.localStorage !== "undefined";
 }

@@ -15,7 +15,6 @@ import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/router"
 import { signIn } from "next-auth/react"
-import PalettePicker from "@/components/Header/PalettePicker"
 import BugReportControl from "@/components/forms/bug-report"
 import { BLOOMSCROLL_HREF, BLOOMSCROLL_LOGO, NAV_LINKS } from "@/components/Header/nav-links"
 
@@ -61,7 +60,6 @@ export default function MobileMenu({ id, open, onClose, isSignedIn, activeHref }
       </ul>
       {open ? (
         <>
-          <PalettePicker variant="inline" />
           <div className="tag-mobile-menu__row">
             <BugReportControl />
             {isSignedIn ? null : (
