@@ -13,18 +13,19 @@ import TagSEO from "@/components/TagSEO"
 import BlogCard from "@/components/cards/card_blog"
 import serverFetch from "@/libs/serverFetch"
 import PageManagementPanel from "@/components/page-management-panel"
+import Link from "next/link"
 
 const Blog = (props) => {
   const pageMetaData = {
-    title: "TAG Blog",
-    description: "Read artist spotlights, platform updates, and practical guides for building visibility and creative income.",
+    title: "The Guild Journal",
+    description: "The official publication of Twisted Artists Guild: company announcements, platform updates, artist stories, and business best practices.",
     keywords: "art blog, artist stories, creator insights, platform updates",
     robots: "index, follow",
     author: "Bobb Shields",
     viewport: "width=device-width, initial-scale=1.0",
     og: {
-      title: "TAG Blog | Platform Blog",
-      description: "Artist spotlights, platform updates, and practical insights for creative growth.",
+      title: "The Guild Journal",
+      description: "Building the future of artist-owned culture.",
     },
   }
   
@@ -39,14 +40,16 @@ const Blog = (props) => {
         {/* Hero Section */}
         <section className="text-center py-12 bg-linear-to-br from-base-200 to-base-100">
           <h1 className="text-5xl md:text-7xl font-extrabold mb-4 text-primary">
-            TAG Blog Test Change
+            The Guild Journal
           </h1>
           <p className="text-xl md:text-2xl text-base-content/80 mb-6 max-w-3xl mx-auto px-4">
-            Platform updates, transparency on our direction, and practical guidance for thriving as an artist here.
+            Building the future of artist-owned culture.
           </p>
           <p className="text-lg text-base-content/60 max-w-2xl mx-auto px-4">
-            From product launches and safety updates to long-term vision—this is how we stay open about what we're building and why.
+            The Guild Journal is the official publication of Twisted Artists Guild. Here you&apos;ll find company announcements, platform updates, artist success stories, business best practices, community initiatives, and the long-term vision guiding our work.
           </p>
+
+          <Link href="/blogs/about" className="btn btn-outline mt-8">Learn more about The Guild Journal</Link>
         </section>
         
         {/* Blog Grid */}

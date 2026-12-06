@@ -14,11 +14,13 @@ function sameId(left, right) {
 
 export function getPageManagementTarget(entityType, entity = {}, slug = "", artistSlug = "") {
   const titleCase = entityType.charAt(0).toUpperCase() + entityType.slice(1)
-  const id = positiveId(entity[`${entityType}ID`] ?? entity[`${titleCase}ID`] ?? entity[`${entityType}id`] ?? entity.id)
+  const id = positiveId((entityType === "news" ? entity.newsStoryID ?? entity.NewsStoryID : null)
+    ?? entity[`${entityType}ID`] ?? entity[`${titleCase}ID`] ?? entity[`${entityType}id`] ?? entity.id)
   const path = encodeURIComponent(slug || entity.path || entity.Path || "")
   const artist = entity.artist || entity.Artist || {}
   const owner = entityType === "listing" ? artist : entity
-  const ownerUserId = owner.userId ?? owner.userID ?? owner.UserID
+  const ownerUserId = entityType === "news" ? entity.createdByUserID ?? entity.CreatedByUserID
+    : owner.userId ?? owner.userID ?? owner.UserID
   const ownerArtistId = entityType === "listing"
     ? positiveId(entity.artistID ?? entity.ArtistID ?? artist.artistID ?? artist.ArtistID)
     : entityType === "artist" ? id : null
@@ -27,6 +29,7 @@ export function getPageManagementTarget(entityType, entity = {}, slug = "", arti
     artist: path ? `/portal/artist/${path}/edit` : null,
     listing: parentPath && id ? `/portal/artist/${parentPath}/listing/update/${id}` : null,
     blog: id ? `/portal/staff/tagblog/${id}/update` : null,
+    news: id ? `/portal/news/${id}` : null,
     vendor: path && id ? `/portal/vendor/${path}/edit?step=2&id=${id}` : null,
     venue: path && id ? `/portal/venue/${path}/edit?step=2&id=${id}` : null,
   }[entityType] || null
@@ -34,7 +37,19 @@ export function getPageManagementTarget(entityType, entity = {}, slug = "", arti
   return { entityType, id, ownerUserId, ownerArtistId, editHref }
 }
 
-export function getPageManagementAccess(session, target, isOwner = false) {
+export function getPageManagementAccess(session, target, isOwner = false, newsAccess = null) {
+  if (target.entityType === "news") {
+    const canOpenNewsWorkspace = Boolean(session?.user?.id && newsAccess
+      && (newsAccess.canCreate || newsAccess.canEdit || newsAccess.canPublish || newsAccess.canReviewApplications))
+    return {
+      canEdit: false, canModerate: false, canManageContests: false, needsReason: false,
+      canOpenNewsWorkspace,
+      canCreateNews: canOpenNewsWorkspace && !!newsAccess.canCreate,
+      canManageNewsStory: Boolean(canOpenNewsWorkspace && !target.isIndex && target.id
+        && (newsAccess.canEdit || newsAccess.canPublish
+          || (newsAccess.canCreate && sameId(target.ownerUserId, session.user.id)))),
+    }
+  }
   if (session?.user?.id && target.entityType === "blog" && target.isIndex) {
     return {
       canEdit: false,
@@ -61,7 +76,7 @@ export function getPageManagementAccess(session, target, isOwner = false) {
   }
 }
 
-export function getPageManagementRelationship(session, target, isOwner = false) {
+export function getPageManagementRelationship(session, target, isOwner = false, newsAccess = null) {
   if (isOwner) {
     return {
       artist: "Artist Owner",
@@ -72,6 +87,13 @@ export function getPageManagementRelationship(session, target, isOwner = false) 
     }[target.entityType] || "Owner"
   }
   if (isAdmin(session)) return "Admin"
+  if (target.entityType === "news") {
+    if (newsAccess?.canEdit) return "News Editor"
+    if (newsAccess?.canPublish) return "News Publisher"
+    if (newsAccess?.canCreate) return "News Author"
+    if (newsAccess?.canReviewApplications) return "Application Reviewer"
+    return "No management access"
+  }
   if (target.entityType === "blog" && target.isIndex && session?.user?.roles?.includes("author")) return "Blog Author"
   if (target.entityType === "blog" && hasPermission(session, PERMISSIONS.BLOG.UPDATE)) return "Blog Editor"
   if (isStaff(session)) return "Staff / Content Moderator"

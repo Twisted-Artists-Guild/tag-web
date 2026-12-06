@@ -53,6 +53,36 @@ test("the blog index offers creation only to roles allowed by the existing creat
   assert.equal(getPageManagementRelationship(session(["admin"]), blogIndex), "Admin")
 })
 
+test("news management follows API capabilities rather than generic staff or ownership access", () => {
+  const story = getPageManagementTarget("news", { newsStoryID: 12, createdByUserID: 7 })
+  assert.equal(story.editHref, "/portal/news/12")
+  const author = { canCreate: true }
+  const own = getPageManagementAccess(session(), story, false, author)
+  assert.equal(own.canManageNewsStory, true)
+  assert.equal(own.canCreateNews, true)
+  assert.equal(own.canEdit, false)
+  assert.equal(own.canModerate, false)
+  const otherStory = { ...story, ownerUserId: 8 }
+  assert.equal(getPageManagementAccess(session(), otherStory, false, author).canManageNewsStory, false)
+  for (const capabilities of [{ canEdit: true }, { canPublish: true }]) {
+    const access = getPageManagementAccess(session(), otherStory, false, capabilities)
+    assert.equal(access.canManageNewsStory, true)
+    assert.equal(access.canCreateNews, false)
+  }
+  const reviewer = getPageManagementAccess(session(), story, false, { canReviewApplications: true })
+  assert.equal(reviewer.canOpenNewsWorkspace, true)
+  assert.equal(reviewer.canManageNewsStory, false)
+  for (const viewer of [session(), session(["staff"]), session(["admin"])]) {
+    assert.equal(getPageManagementAccess(viewer, story, true).canOpenNewsWorkspace, false)
+  }
+  assert.equal(getPageManagementAccess(null, story, true, author).canOpenNewsWorkspace, false)
+  const index = { ...story, isIndex: true }
+  assert.equal(getPageManagementAccess(session(), index, false, author).canManageNewsStory, false)
+  assert.equal(getPageManagementAccess(session(), index, false, author).canCreateNews, true)
+  assert.equal(getPageManagementRelationship(session(), story, false, author), "News Author")
+  assert.equal(getPageManagementRelationship(session(), story, false, { canEdit: true }), "News Editor")
+})
+
 test("the relationship describes ownership before elevated roles and distinguishes editors from moderators", () => {
   assert.equal(getPageManagementRelationship(session(["admin"]), artist, true), "Artist Owner")
   const venue = getPageManagementTarget("venue", { venueID: 9 }, "hall")

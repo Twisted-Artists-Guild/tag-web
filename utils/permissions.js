@@ -23,6 +23,7 @@ export const PERMISSIONS = {
     NEWS: {
         CREATE: "news:create",
         UPDATE: "news:update",
+        PUBLISH: "news:publish",
         DELETE: "news:delete",
         VIEW: "news:view",
         COMMENT: "news:comment",

@@ -10,6 +10,8 @@
  Open source · low-profit · human-first*/
 
 import { BlobServiceClient } from "@azure/storage-blob"
+import serverFetch from "@/libs/serverFetch"
+import { authorizeNewsMediaChange } from "@/utils/news-workflow"
 
 const LOCKED_CONTAINER = "tagpictures"
 const ALLOWED_PREFIX_RE = /^[A-Za-z0-9/_\-.]*$/
@@ -59,6 +61,9 @@ export default async function handler(req, res) {
       error: `prefix must stay within startPrefix ${startPrefix}`,
     })
   }
+
+  const authorization = await authorizeNewsMediaChange({ req, blobNames: [prefix, startPrefix], container, fetchApi: serverFetch })
+  if (!authorization.ok) return res.status(authorization.status).json({ error: authorization.error })
 
   const connectionString = process.env.AZURE_STORAGE_CONNECTION_STRING
   if (!connectionString) {

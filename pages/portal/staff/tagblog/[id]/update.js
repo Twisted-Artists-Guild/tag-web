@@ -13,7 +13,7 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import GalleryManager from "@/components/gallery/GalleryManager"
-import DynaFormDB from "@/components/widgets/DynaFormDB"
+import BlogPublicationForm from "@/components/blog/blog-publication-form"
 import BlogPostSelector from "@/components/blog/blog-post-selector"
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/pages/api/auth/[...nextauth]";
@@ -56,7 +56,7 @@ export default function UpdateBlogForm1(props) {
         return {
             ...base,
             FromURL: `/portal/staff/tagblog/${props.id}/update`,
-            redirectURL: props.blogdata?.path ? `/blogs/${props.blogdata.path}` : "/blogs",
+            redirectURL: `/portal/staff/tagblog/${props.id}/update`,
             APIURL: `/api/blog/${props.blogdata?.blogID}`,
             imageCategory: 'blogs',
             entityId: props.blogdata?.blogID,
@@ -87,7 +87,8 @@ export default function UpdateBlogForm1(props) {
                     currentUser={props.currentUser}
                 />
             </div>
-            <DynaFormDB
+            <BlogPublicationForm
+                key={`${props.blogdata.blogID}:${props.blogdata.modified}`}
                 request="update"
                 metadataProp={enhancedMetadata}
                 formData={props.blogdata}
