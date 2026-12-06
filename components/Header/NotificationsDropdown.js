@@ -30,8 +30,8 @@ export default function NotificationsDropdown({ notifications = [], onClose, act
         style={{ ...subPanelTintStyle, boxShadow: `inset 0 -2px 0 ${activeContextColor}66, inset 0 0 0 1px ${activeContextColor}2E` }}
       >
         <h3 className="text-xl font-bold">Notifications</h3>
-        <button onClick={onClose} className="btn btn-ghost btn-sm btn-circle">
-          <X size={20} />
+        <button type="button" aria-label="Close notifications" onClick={onClose} className="btn btn-ghost btn-sm btn-circle">
+          <X size={20} aria-hidden="true" />
         </button>
       </div>
 

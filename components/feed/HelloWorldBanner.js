@@ -33,8 +33,8 @@ export default function HelloWorldBanner({ post, onDismiss }) {
                 <Link href="/feed" className="btn btn-primary btn-xs gap-1">
                     <IoFlowerOutline /> View Feed
                 </Link>
-                <button className="btn btn-ghost btn-xs btn-circle" onClick={onDismiss}>
-                    <IoCloseOutline />
+                <button type="button" className="btn btn-ghost btn-xs btn-circle" aria-label="Dismiss first post announcement" onClick={onDismiss}>
+                    <IoCloseOutline aria-hidden="true" />
                 </button>
             </div>
         </div>

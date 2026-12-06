@@ -110,10 +110,11 @@ export default function Preferences() {
             </div>
 
             <div className="form-control">
-              <label className="label">
+              <label className="label" htmlFor="feed-style">
                 <span className="label-text">Feed style</span>
               </label>
               <select
+                id="feed-style"
                 value={prefs.feedStyle}
                 onChange={(event) => updatePref("feedStyle", event.target.value)}
                 className="select select-bordered w-full"
@@ -125,10 +126,11 @@ export default function Preferences() {
             </div>
 
             <div className="form-control">
-              <label className="label">
+              <label className="label" htmlFor="feed-scope">
                 <span className="label-text">Default feed scope</span>
               </label>
               <select
+                id="feed-scope"
                 value={prefs.defaultFeedScope}
                 onChange={(event) => updatePref("defaultFeedScope", event.target.value)}
                 className="select select-bordered w-full"
@@ -166,10 +168,11 @@ export default function Preferences() {
             <h2 className="text-lg font-semibold text-base-content">Interface Defaults</h2>
 
             <div className="form-control">
-              <label className="label">
+              <label className="label" htmlFor="interface-theme">
                 <span className="label-text">Theme</span>
               </label>
               <select
+                id="interface-theme"
                 value={prefs.theme}
                 onChange={(event) => updatePref("theme", event.target.value)}
                 className="select select-bordered w-full"
@@ -180,10 +183,11 @@ export default function Preferences() {
             </div>
 
             <div className="form-control">
-              <label className="label">
+              <label className="label" htmlFor="interface-language">
                 <span className="label-text">Language</span>
               </label>
               <select
+                id="interface-language"
                 value={prefs.language}
                 onChange={(event) => updatePref("language", event.target.value)}
                 className="select select-bordered w-full"

@@ -184,10 +184,11 @@ export default function ContentPreferences({ embedded = false }) {
                                             <div className="flex items-center gap-2 flex-wrap">
 
                                                 <div className="form-control gap-1">
-                                                    <label className="label p-0">
+                                                    <label className="label p-0" htmlFor={`content-preference-${item.key}`}>
                                                         <span className="label-text text-xs font-medium">Moderation preference</span>
                                                     </label>
                                         <select
+                                            id={`content-preference-${item.key}`}
                                             className="select select-bordered select-sm min-w-37.5"
                                             value={contentPreference[item.key]}
                                             onChange={(e) => updatePreference(item.key, e.target.value)}

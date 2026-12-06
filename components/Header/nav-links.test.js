@@ -61,6 +61,16 @@ test('Venues is in the shared navigation, next to Events', () => {
   assert.equal(NAV_LINKS.find((link) => link.label === 'Venues').href, '/venues')
 })
 
+test('notifications have a named close button', () => {
+  const NotificationsDropdown = loadJsx('./NotificationsDropdown.js', {
+    'next/link': ({ children, ...props }) => React.createElement('a', props, children),
+    'next/image': (props) => React.createElement('img', props),
+  })
+  const html = renderToStaticMarkup(React.createElement(NotificationsDropdown))
+  assert.match(html, /<button[^>]*type="button"[^>]*aria-label="Close notifications"/)
+  assert.match(html, /<svg[^>]*aria-hidden="true"/)
+})
+
 test('the Venues link is active on the list page and on venue pages', () => {
   for (const path of ['/venues', '/venues/', '/venues?q=hall&category=bars', '/venues#results', '/VENUES', '/venue/sample-queen-city-studio', '/venue/some-hall/', '/venue/some-hall?tab=events']) {
     assert.equal(getActiveNavHref(path), '/venues', path)

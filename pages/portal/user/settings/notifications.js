@@ -83,8 +83,8 @@ export default function NotificationSettings() {
 						</div>
 
 						<div className="form-control">
-							<label className="label"><span className="label-text">Digest frequency</span></label>
-							<select className="select select-bordered" value={digestFrequency} onChange={(e) => setDigestFrequency(e.target.value)}>
+							<label className="label" htmlFor="digest-frequency"><span className="label-text">Digest frequency</span></label>
+							<select id="digest-frequency" className="select select-bordered" value={digestFrequency} onChange={(e) => setDigestFrequency(e.target.value)}>
 								<option value="realtime">Realtime</option>
 								<option value="daily">Daily</option>
 								<option value="weekly">Weekly</option>
