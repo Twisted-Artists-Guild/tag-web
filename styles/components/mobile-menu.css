@@ -23,21 +23,9 @@
       /* not --tag-sb-top: that is the header's bottom edge, which includes this open menu */
       max-height: calc(100dvh - 120px);
       overflow-y: auto;
+      overflow-x: hidden;
       overscroll-behavior: contain;
     }
-  }
-
-  .tag-mobile-menu__bloom {
-    display: inline-flex;
-    align-items: center;
-    padding: 10px 14px;
-    margin: 4px 0 10px;
-    border-radius: 12px;
-  }
-
-  .tag-mobile-menu__bloom img {
-    height: 18px;
-    width: auto;
   }
 
   .tag-mobile-menu__links {
@@ -58,16 +46,7 @@
     color: var(--tag-text-strong);
   }
 
-  .tag-mobile-menu__row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin-top: 16px;
-  }
-
   /* Items fade in one after another (--i set inline) */
-  .tag-mobile-menu.is-open .tag-mobile-menu__bloom,
   .tag-mobile-menu.is-open .tag-mobile-menu__links li {
     animation: tag-menu-in 0.32s ease both;
     animation-delay: calc(var(--i, 0) * 35ms);
@@ -86,7 +65,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .tag-mobile-menu.is-open .tag-mobile-menu__bloom,
     .tag-mobile-menu.is-open .tag-mobile-menu__links li {
       animation: none;
     }

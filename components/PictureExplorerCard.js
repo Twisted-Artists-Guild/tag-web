@@ -9,7 +9,7 @@
 
  Open source · low-profit · human-first*/
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useId, useMemo, useRef, useState } from "react"
 import Image from "next/image"
 import { useSession } from "next-auth/react"
 import { defaultFieldClass } from "@/utils/formSettings"
@@ -52,6 +52,7 @@ export default function PictureExplorerCard({
 	defaultCredits = {},
 	creditsMode = "legacy",
 }) {
+	const containerId = useId()
 	const { data: session } = useSession()
 	const config = CONTAINER_CONFIGS[useCase] || CONTAINER_CONFIGS["personal-blog"]
 	const resolvedContainer = startContainer || config.container
@@ -546,8 +547,9 @@ export default function PictureExplorerCard({
 				{allowContainerSwitch && (
 					<div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
 						<div className="form-control md:col-span-4">
-							<label className="label">Container</label>
+							<label className="label" htmlFor={containerId}>Container</label>
 							<select
+								id={containerId}
 								className={defaultFieldClass}
 								value={container}
 								onChange={(e) => handleContainerChange(e.target.value)}
@@ -707,7 +709,7 @@ export default function PictureExplorerCard({
 										<th>Name (Click to preview)</th>
 										<th>Size (KB/MB)</th>
 										<th>Modified</th>
-										<th></th>
+										<th><span className="sr-only">Actions</span></th>
 									</tr>
 								</thead>
 								<tbody>
@@ -715,7 +717,7 @@ export default function PictureExplorerCard({
 										<tr key={file.name} className={selectedImageUrl === file.url ? "bg-base-200" : ""}>
 											<td>
 												{isImageFile(file) ? (
-													<button type="button" className="rounded" onClick={() => handleSelectImage(file)}>
+													<button type="button" className="rounded" aria-label={`Preview ${file.name}`} onClick={() => handleSelectImage(file)}>
 														<Image
 															src={file.url}
 															alt={file.name}
@@ -814,6 +816,7 @@ export default function PictureExplorerCard({
 											type="text"
 											className={defaultFieldClass}
 											placeholder="Title"
+											aria-label="Image title"
 											value={metadataDraft.title}
 											onChange={(e) => setMetadataDraft((current) => ({ ...current, title: e.target.value }))}
 										/>
@@ -821,6 +824,7 @@ export default function PictureExplorerCard({
 											type="text"
 											className={defaultFieldClass}
 											placeholder="Alt text"
+											aria-label="Image alt text"
 											value={metadataDraft.altText}
 											onChange={(e) => setMetadataDraft((current) => ({ ...current, altText: e.target.value }))}
 										/>
@@ -828,6 +832,7 @@ export default function PictureExplorerCard({
 											type="text"
 											className={defaultFieldClass}
 											placeholder="Byline"
+											aria-label="Image byline"
 											value={metadataDraft.byline}
 											onChange={(e) => setMetadataDraft((current) => ({ ...current, byline: e.target.value }))}
 										/>
@@ -835,6 +840,7 @@ export default function PictureExplorerCard({
 											className="textarea textarea-bordered w-full"
 											rows={3}
 											placeholder="Description"
+											aria-label="Image description"
 											value={metadataDraft.description}
 											onChange={(e) => setMetadataDraft((current) => ({ ...current, description: e.target.value }))}
 										/>

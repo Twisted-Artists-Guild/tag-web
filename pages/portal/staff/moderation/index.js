@@ -215,7 +215,7 @@ export default function ModerationDashboard() {
                                             <th>Status</th>
                                             <th>Priority</th>
                                             <th>Date</th>
-                                            <th></th>
+                                            <th><span className="sr-only">Actions</span></th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -246,7 +246,7 @@ export default function ModerationDashboard() {
                                                 <td><span className={`badge badge-sm ${STATUS_COLORS[report.status] || ''}`}>{report.status}</span></td>
                                                 <td><span className={`badge badge-sm ${PRIORITY_COLORS[report.priority] || ''}`}>{PRIORITY_LABELS[report.priority]}</span></td>
                                                 <td className="text-xs text-base-content/60">{new Date(report.createdAt).toLocaleDateString()}</td>
-                                                <td><button className="btn btn-ghost btn-xs"><IoEyeOutline /></button></td>
+                                                <td><button type="button" className="btn btn-ghost btn-xs" aria-label={`View report ${report.contentReportID}`}><IoEyeOutline aria-hidden="true" /></button></td>
                                             </tr>
                                         ))}
                                     </tbody>
@@ -256,12 +256,12 @@ export default function ModerationDashboard() {
                             {/* Pagination */}
                             {totalPages > 1 && (
                                 <div className="card-body py-3 flex flex-row justify-center items-center gap-2">
-                                    <button className="btn btn-sm btn-ghost" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
-                                        <IoChevronBackOutline />
+                                    <button type="button" className="btn btn-sm btn-ghost" aria-label="Previous page" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
+                                        <IoChevronBackOutline aria-hidden="true" />
                                     </button>
                                     <span className="text-sm">Page {page} of {totalPages}</span>
-                                    <button className="btn btn-sm btn-ghost" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>
-                                        <IoChevronForwardOutline />
+                                    <button type="button" className="btn btn-sm btn-ghost" aria-label="Next page" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>
+                                        <IoChevronForwardOutline aria-hidden="true" />
                                     </button>
                                 </div>
                             )}
@@ -328,6 +328,7 @@ export default function ModerationDashboard() {
                                     <div>
                                         <p className="text-xs font-bold text-base-content/50 uppercase mb-2">Take Action</p>
                                         <textarea
+                                            aria-label="Action note (optional)"
                                             className="textarea textarea-bordered w-full textarea-sm mb-2"
                                             rows={2}
                                             placeholder="Action note (optional)..."
@@ -335,8 +336,9 @@ export default function ModerationDashboard() {
                                             onChange={(e) => setActionNote(e.target.value)}
                                         />
                                         <div className="form-control mb-2">
-                                            <label className="label py-0"><span className="label-text text-xs">Action Metadata (JSON, optional)</span></label>
+                                            <label className="label py-0" htmlFor="action-metadata"><span className="label-text text-xs">Action Metadata (JSON, optional)</span></label>
                                             <textarea
+                                                id="action-metadata"
                                                 className="textarea textarea-bordered w-full textarea-xs font-mono"
                                                 rows={2}
                                                 placeholder='e.g. {"durationDays": 7} or {"addTagIds": [1,3]}'

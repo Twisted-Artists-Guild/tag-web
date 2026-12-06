@@ -72,6 +72,7 @@ daisyUI classes (`btn`, `btn-primary`, `btn-outline`, `input`, `select`, `textar
 - Breakpoints: below 1060px the hamburger menu and header panel buttons; from 1060px edge tabs; from 1280px the Browse/Cart panels push the page, below that they overlay with a scrim.
 - No horizontal scroll at any width, with panels open or closed. Size display type with container units (`cqi`) where panels can narrow the page.
 - Buttons are content-sized on phones and at least 44px tall on touch.
+- Below 1060px, the hamburger opens only the main page links; the separate gear opens Search, Report a Bug, Account/Sign In, Browse, and Cart. Messages and Notifications remain visible outside the gear menu. Below 641px, use the existing TAG and Bloomscroll symbols to keep both home/feed links visible on one row.
 
 ## Comments & Docs
 - Use JSDoc for complex functions/components

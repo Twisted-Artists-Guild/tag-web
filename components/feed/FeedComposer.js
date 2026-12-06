@@ -72,13 +72,14 @@ export default function FeedComposer({ session, onPostCreated }) {
                     <form onSubmit={handleSubmitPost} className="space-y-3">
                         <div className="flex justify-between items-center">
                             <p className="font-bold text-sm">New Post</p>
-                            <button type="button" className="btn btn-ghost btn-xs btn-circle" onClick={() => setShowCompose(false)}><IoCloseOutline /></button>
+                            <button type="button" className="btn btn-ghost btn-xs btn-circle" aria-label="Close post composer" onClick={() => setShowCompose(false)}><IoCloseOutline aria-hidden="true" /></button>
                         </div>
                         <textarea
                             className="textarea textarea-bordered w-full"
                             rows={3}
                             maxLength={5000}
                             placeholder="Share your thoughts, your art, your chaos..."
+                            aria-label="Post body"
                             value={composeBody}
                             onChange={(e) => setComposeBody(e.target.value)}
                         />

@@ -46,7 +46,7 @@ const readSnapshot = () => {
 const serverSnapshot = () => `${DEFAULT_PREFS.palette}|${DEFAULT_PREFS.mode}`
 
 /**
- * Palette and mode picker: a header popover, or inline in the mobile menu.
+ * Palette and mode picker: a popover, or inline in the account menu.
  * @param {{ variant?: "popover"|"inline", isOpen?: boolean, onToggle?: () => void }} props
  */
 export default function PalettePicker({ variant = "popover", isOpen = false, onToggle = () => {} }) {
@@ -111,6 +111,7 @@ export default function PalettePicker({ variant = "popover", isOpen = false, onT
 
   const body = [...groups, ...pageGroups.map((group, i) => ({ ...group, className: "tag-pal__seg tag-pal__seg--fit", first: i === 0 }))].map((group) => {
     const labelId = `${idPrefix}-${group.kind}`
+    const Title = !isPopover && group.kind === "palette" ? "h2" : "p"
 
     // Writes the choice to <html> (the store) and saves it on this device
     function select(value) {
@@ -144,8 +145,8 @@ export default function PalettePicker({ variant = "popover", isOpen = false, onT
     return (
       <Fragment key={group.kind}>
         {(isPopover && group.kind === "mode") || group.first ? <div className="tag-pal__sep" /> : null}
-        {/* The inline (mobile menu) variant keeps the Mode title for screen readers only */}
-        <p className={`tag-pal__title${!isPopover && group.kind === "mode" ? " sr-only" : ""}`} id={labelId}>{group.title}</p>
+        {/* The inline variant keeps the Mode title for screen readers only */}
+        <Title className={`tag-pal__title${!isPopover && group.kind === "mode" ? " sr-only" : ""}`} id={labelId}>{group.title}</Title>
         <div className={group.className} role="radiogroup" aria-labelledby={labelId} onKeyDown={handleKeyDown}>
           {group.options.map((option) => {
             const checked = option.value === group.value
