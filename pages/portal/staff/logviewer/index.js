@@ -124,10 +124,11 @@ const Log = props => {
 					<div className="card bg-base-100 shadow border border-base-300">
 						<div className="card-body space-y-4">
 							<div className="form-control">
-								<label className="label">
+								<label className="label" htmlFor="log-search">
 									<span className="label-text font-semibold">Search Logs</span>
 								</label>
-								<input 
+								<input
+									id="log-search"
 									type="text" 
 									placeholder="Search by log ID, tags, short text, or long text..." 
 									className="input input-bordered w-full"
@@ -138,10 +139,11 @@ const Log = props => {
 
 							<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 								<div className="form-control">
-									<label className="label">
+									<label className="label" htmlFor="log-tags">
 										<span className="label-text">Filter by Tags</span>
 									</label>
-									<input 
+									<input
+										id="log-tags"
 										type="text" 
 										placeholder="e.g., error, warning, info..."
 										className="input input-bordered"
@@ -151,10 +153,11 @@ const Log = props => {
 								</div>
 
 								<div className="form-control">
-									<label className="label">
+									<label className="label" htmlFor="log-critical">
 										<span className="label-text">Filter by Critical</span>
 									</label>
-									<select 
+									<select
+										id="log-critical"
 										className="select select-bordered"
 										value={filters.critical}
 										onChange={(e) => setFilters({...filters, critical: e.target.value})}

@@ -64,8 +64,9 @@ export default function CostCalculatorTest() {
                         <div className="card-body py-4">
                             <form onSubmit={handleLoad} className="flex flex-col sm:flex-row gap-3 items-end">
                                 <div className="form-control flex-1">
-                                    <label className="label"><span className="label-text font-medium">Listing ID</span></label>
+                                    <label className="label" htmlFor="calculator-listing-id"><span className="label-text font-medium">Listing ID</span></label>
                                     <input
+                                        id="calculator-listing-id"
                                         type="number"
                                         min="1"
                                         className="input input-bordered font-mono"

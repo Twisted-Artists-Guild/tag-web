@@ -21,10 +21,10 @@ import PageManagementPanel from "@/components/page-management-panel"
 export default function NewsStory({ story, body, galleryItems = [], error }) {
   if (error) {
     return (
-      <main className="container mx-auto min-h-screen px-4 py-12">
+      <div className="container mx-auto min-h-screen px-4 py-12">
         <p role="alert" className="text-error">{error}</p>
         <Link href="/news" className="btn btn-outline mt-6">Back to news</Link>
-      </main>
+      </div>
     )
   }
 
@@ -40,7 +40,7 @@ export default function NewsStory({ story, body, galleryItems = [], error }) {
     thumbnailAlt: stripHtmlText(item.caption) || title,
   }))
   return (
-    <main className="mx-auto min-h-screen w-full max-w-4xl space-y-6 px-4 py-10">
+    <div className="mx-auto min-h-screen w-full max-w-4xl space-y-6 px-4 py-10">
       <TagSEO canonicalSlug={`news/${story.path}`} metadataProp={{
         title,
         description: stripHtmlText(story.byline),
@@ -81,7 +81,7 @@ export default function NewsStory({ story, body, galleryItems = [], error }) {
         )}
         <div className="prose prose-lg max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeDefaultHtml(body) }} />
       </article>
-    </main>
+    </div>
   )
 }
 

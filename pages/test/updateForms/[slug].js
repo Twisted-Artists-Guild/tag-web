@@ -112,10 +112,11 @@ export default function UpdateFormsForm1(props) {
       <div>
         <h2 className="text-lg font-bold mb-4">Available Forms</h2>
         <div className="form-control w-full max-w-xs">
-          <label className="label">
+          <label className="label" htmlFor="form-to-edit">
             <span className="label-text">Select a form to edit:</span>
           </label>
           <select
+            id="form-to-edit"
             className="select select-bordered"
             value={selectedForm}
             onChange={(e) => {

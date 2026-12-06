@@ -54,16 +54,16 @@ export default function CreditCardSettings() {
 
 						<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
 							<div className="form-control">
-								<label className="label"><span className="label-text">Default payment method</span></label>
-								<select className="select select-bordered" value={defaultMethod} onChange={(e) => setDefaultMethod(e.target.value)}>
+								<label className="label" htmlFor="payment-method"><span className="label-text">Default payment method</span></label>
+								<select id="payment-method" className="select select-bordered" value={defaultMethod} onChange={(e) => setDefaultMethod(e.target.value)}>
 									<option value="card">Credit Card</option>
 									<option value="paypal">PayPal</option>
 									<option value="wallet">Platform Wallet</option>
 								</select>
 							</div>
 							<div className="form-control">
-								<label className="label"><span className="label-text">Max tip per purchase ($)</span></label>
-								<input className="input input-bordered" value={tipLimit} onChange={(e) => setTipLimit(e.target.value)} />
+								<label className="label" htmlFor="tip-limit"><span className="label-text">Max tip per purchase ($)</span></label>
+								<input id="tip-limit" className="input input-bordered" value={tipLimit} onChange={(e) => setTipLimit(e.target.value)} />
 							</div>
 							<label className="label cursor-pointer justify-between rounded-box border border-base-300 px-3 py-2">
 								<span className="label-text">Auto-renew subscriptions</span>

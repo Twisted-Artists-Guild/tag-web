@@ -92,7 +92,7 @@ export function sanitizeCardHtml(html) {
   return sanitizeHtml(String(html || ""), {
     allowedTags: UNIFORM_CARD_ALLOWED_TAGS,
     allowedAttributes: {
-      a: ["href", "target", "rel"],
+      a: ["href", "target", "rel", "title", "aria-label"],
       h1: ["style"],
       h2: ["style"],
       h3: ["style"],
@@ -137,12 +137,12 @@ export function sanitizeDefaultHtml(html) {
   return sanitizeHtml(String(html || ""), {
     allowedTags: BLOG_BODY_ALLOWED_TAGS,
     allowedAttributes: {
-      a: ["href", "target", "rel"],
+      a: ["href", "target", "rel", "title", "aria-label"],
       p: ["style"],
       span: ["style"],
       div: ["style"],
       img: ["src", "alt", "title", "width", "height", "style", "class"],
-      iframe: ["src", "width", "height", "frameborder", "allow", "allowfullscreen", "style"],
+      iframe: ["src", "title", "width", "height", "frameborder", "allow", "allowfullscreen", "style"],
       h1: ["id", "style"],
       h2: ["id", "style"],
       h3: ["id", "style"],
@@ -155,6 +155,10 @@ export function sanitizeDefaultHtml(html) {
     allowedIframeHostnames: TRUSTED_IFRAME_HOSTNAMES,
     transformTags: {
       a: ensureSafeAnchorRel,
+      iframe: (tagName, attribs) => ({
+        tagName,
+        attribs: { ...attribs, title: attribs.title?.trim() || "Embedded video" },
+      }),
     },
     allowedStyles: {
       p: {

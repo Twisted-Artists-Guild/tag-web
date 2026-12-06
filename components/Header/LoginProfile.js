@@ -12,14 +12,16 @@
 
 
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { useSession, signIn, signOut } from "next-auth/react"
 import Link from "next/link"
 import Image from "next/image"
-import { Compass, LayoutDashboard, LogOut, Repeat2, Settings, ShoppingBag, SlidersHorizontal, User, Users } from "lucide-react"
+import { Building2, LayoutDashboard, LogOut, MapPin, Repeat2, Settings, Shield, SlidersHorizontal, User, Users } from "lucide-react"
 
 import ContextSwitcher, { RESERVED_ROLE_COLORS } from "@/components/Header/ContextSwitcher"
-import { getArtistRegistrationProgress } from "@/utils/onboarding/artistWorkflow"
+import PalettePicker from "@/components/Header/PalettePicker"
+import { stripHtmlText } from "@/components/security/sanitize"
+import { getArtistRegistrationProgress, getNextArtistJoinStep } from "@/utils/onboarding/artistWorkflow"
 import { getUserRegistrationProgress } from "@/utils/onboarding/userWorkflow"
 import { getVendorRegistrationProgress } from "@/utils/onboarding/vendorWorkflow"
 import { getVenueRegistrationProgress } from "@/utils/onboarding/venueWorkflow"
@@ -111,7 +113,9 @@ function mapLinkedVendorToContext(vendor) {
   const vendorId = vendor?.vendorID ?? vendor?.VendorID ?? vendor?.id ?? "unknown"
   return {
     id: `vendor-${vendorId}`,
-    label: vendor?.title ?? vendor?.Title ?? vendor?.name ?? vendor?.Name ?? "Untitled Vendor",
+    rawId: vendorId,
+    path: String(vendor?.path ?? vendor?.Path ?? vendor?.slug ?? vendor?.Slug ?? "").trim().toLowerCase(),
+    label: vendor?.title ?? vendor?.Title ?? vendor?.name ?? vendor?.Name ?? vendor?.companyName ?? vendor?.CompanyName ?? "Untitled Vendor",
     type: "vendor",
     avatarUrl:
       vendor?.profilePic?.url ||
@@ -130,6 +134,7 @@ function mapLinkedVenueToContext(venue) {
     id: `venue-${venueId}`,
     // The comment API needs the numeric venue id to prove ownership and show the venue as the author.
     rawId: venueId,
+    path: String(venue?.path ?? venue?.Path ?? venue?.slug ?? venue?.Slug ?? "").trim().toLowerCase(),
     label: venue?.title ?? venue?.Title ?? venue?.name ?? venue?.Name ?? "Untitled Venue",
     type: "venue",
     avatarUrl:
@@ -224,7 +229,8 @@ function buildJoinHrefFromProgress(type, progress) {
     return `/join/${type}`
   }
 
-  const step = normalizeStep(progress?.currentStep, 3, 3, 7)
+  const maxStep = type === "artist" || type === "venue" ? 8 : 7
+  const step = normalizeStep(progress?.currentStep, 3, 3, maxStep)
   if (type === "vendor" || type === "venue") {
     const idSegment = entityId ? `&id=${encodeURIComponent(String(entityId))}` : ""
     return `/join/${type}/${encodeURIComponent(slug)}?step=${step}${idSegment}`
@@ -247,15 +253,18 @@ export default function LoginProfile({
   onActiveContextChange,
 }) {
   const { data: session } = useSession()
+  const menuId = useId()
   const [internalIsOpen, setInternalIsOpen] = useState(false)
-  const [activeMode, setActiveMode] = useState("browse")
   const [isContextWindowOpen, setIsContextWindowOpen] = useState(false)
   const [artistContexts, setArtistContexts] = useState([])
+  const [linkedArtists, setLinkedArtists] = useState([])
+  const [artistWorkspacesError, setArtistWorkspacesError] = useState("")
   const [vendorContexts, setVendorContexts] = useState([])
   const [venueContexts, setVenueContexts] = useState([])
   const [userProfile, setUserProfile] = useState(null)
   const [activeUserProfileImage, setActiveUserProfileImage] = useState("")
   const [pendingOnboardingItems, setPendingOnboardingItems] = useState([])
+  const [entityPortals, setEntityPortals] = useState({ vendor: [], venue: [], vendorLinked: false, venueLinked: false })
   const [isLoadingEntities, setIsLoadingEntities] = useState(true)
   const [internalActiveContextId, setInternalActiveContextId] = useState(() => {
     if (typeof window !== "undefined") {
@@ -294,6 +303,33 @@ export default function LoginProfile({
       .filter((roleName) => roleList.includes(roleName))
       .map((roleName) => mapRoleToContext(roleName, session?.user))
   }, [session])
+
+  const artistWorkspaces = useMemo(() => {
+    const workspaces = new Map()
+    for (const artist of linkedArtists) {
+      if (!getPublishFlag(artist)) continue
+      const context = mapLinkedArtistToContext(artist)
+      if (!workspaces.has(context.id)) {
+        workspaces.set(context.id, {
+          id: context.id,
+          path: stripHtmlText(context.path),
+          label: stripHtmlText(context.label) || "Untitled Artist",
+        })
+      }
+    }
+    return Array.from(workspaces.values())
+  }, [linkedArtists])
+
+  const roleList = Array.isArray(session?.user?.roles) ? session.user.roles : []
+  const showArtistDashboard = linkedArtists.length > 0
+    || pendingOnboardingItems.some((item) => item.type === "artist")
+    || roleList.includes("artist") || roleList.includes("staff") || roleList.includes("admin")
+  const showStaffDashboard = roleList.includes("staff") || roleList.includes("admin")
+  const showModeratorDashboard = roleList.includes("moderator") || roleList.includes("admin")
+  const entityDashboardGroups = [
+    { type: "vendor", label: "Vendor Dashboard", Icon: Building2, linked: entityPortals.vendorLinked, workspaces: entityPortals.vendor },
+    { type: "venue", label: "Venue Dashboard", Icon: MapPin, linked: entityPortals.venueLinked, workspaces: entityPortals.venue },
+  ].filter((group) => group.linked || pendingOnboardingItems.some((item) => item.type === group.type))
 
   const baseContexts = useMemo(() => {
     if (!session?.user) {
@@ -581,10 +617,13 @@ export default function LoginProfile({
   useEffect(() => {
     if (!session?.user?.id) {
       setArtistContexts([])
+      setLinkedArtists([])
+      setArtistWorkspacesError("")
       setVendorContexts([])
       setVenueContexts([])
       setUserProfile(null)
       setPendingOnboardingItems([])
+      setEntityPortals({ vendor: [], venue: [], vendorLinked: false, venueLinked: false })
       return
     }
 
@@ -612,6 +651,25 @@ export default function LoginProfile({
         const venueLinksRaw = venueLinksResponse.ok ? await venueLinksResponse.json() : []
 
         const artistList = Array.isArray(payload) ? payload : []
+        const navigationFailures = []
+        for (const [label, response, data] of [
+          ["Artist", artistResponse, payload],
+          ["Vendor", vendorLinksResponse, vendorLinksRaw],
+          ["Venue", venueLinksResponse, venueLinksRaw],
+        ]) {
+          if (!response.ok || !Array.isArray(data)) {
+            console.error(`Unable to load ${label.toLowerCase()} workspaces:`, response.status)
+            navigationFailures.push(`${label} workspaces are unavailable.`)
+          }
+        }
+        if (!userResponse.ok) {
+          console.error("Unable to load user application status:", userResponse.status)
+          navigationFailures.push("User application status is unavailable.")
+        }
+        if (isMounted) {
+          setLinkedArtists(artistList)
+          setArtistWorkspacesError(navigationFailures.join(" "))
+        }
         const publishedArtistMap = new Map()
 
         artistList.forEach((artist) => {
@@ -669,20 +727,22 @@ export default function LoginProfile({
           linkedVendorIds.map(async (vId) => {
             try {
               const res = await fetch(`/api/vendor/byID/${vId}`)
-              if (!res.ok) return null
+              if (!res.ok) throw new Error(`Vendor ${vId} lookup failed: ${res.status}`)
               const vData = await res.json()
-              if (!getPublishFlag(vData)) return null
-              return mapLinkedVendorToContext(vData)
-            } catch {
+              return { ...vData, vendorID: vData?.vendorID ?? vData?.VendorID ?? vId }
+            } catch (error) {
+              console.error("Unable to load linked vendor:", error.message)
               return null
             }
           })
         )
-        const vendorCtxs = resolvedVendors.filter(Boolean)
+        const vendorRows = resolvedVendors.filter(Boolean)
+        const vendorCtxs = vendorRows.filter(getPublishFlag).map(mapLinkedVendorToContext)
+        const venueRows = Array.isArray(venueLinksRaw) ? venueLinksRaw : []
 
         // Resolve published venue contexts. Drafts and blocked venues cannot post, so they stay out of the switcher.
         const venueCtxs = await Promise.all(
-          (Array.isArray(venueLinksRaw) ? venueLinksRaw : [])
+          venueRows
             .filter((venue) => getPublishFlag(venue) && !(venue?.isModerationBlocked || venue?.IsModerationBlocked))
             .map(async (venue) => {
               const venueContext = mapLinkedVenueToContext(venue)
@@ -693,69 +753,98 @@ export default function LoginProfile({
 
         const pendingRows = []
         const userIsPublished = getPublishFlag(userPayload)
-        if (!userIsPublished) {
+        if (userResponse.ok && userPayload && !userIsPublished) {
           pendingRows.push({
             id: "pending-user",
-            label: "User profile",
-            href: buildJoinHrefFromProgress("user", userProgress),
+            type: "user",
+            label: resolveFullName(session.user, userPayload),
+            href: buildJoinHrefFromProgress("user", {
+              ...userProgress,
+              slug: userPayload?.username ?? userPayload?.Username ?? userProgress?.slug,
+            }),
             caption: formatStepCaption(userProgress, 3),
           })
         }
 
-        if (Array.isArray(payload)) {
-          payload.forEach((artist) => {
-            const isPublished = getPublishFlag(artist)
-            if (isPublished) {
-              return
-            }
-
+        for (const artist of artistList.filter((row) => !getPublishFlag(row))) {
             const artistId = toPositiveInteger(artist?.artistID || artist?.ArtistID)
             const artistSlug = String(artist?.path || artist?.Path || "").trim().toLowerCase()
-            const artistTitle = String(artist?.title || artist?.Title || "Untitled Artist")
-            const joinHref = artistSlug
-              ? `/join/artist/${encodeURIComponent(artistSlug)}?step=3`
-              : "/join/artist"
-
+            const artistTitle = mapLinkedArtistToContext(artist).label
+            const pendingId = `pending-artist-${artistId || artistSlug || artistTitle}`
+            if (pendingRows.some((row) => row.id === pendingId)) continue
+            const matchesProgress = (artistId && artistId === toPositiveInteger(artistProgress?.entityId))
+              || (artistSlug && artistSlug === String(artistProgress?.slug || "").trim().toLowerCase())
+            let nextStep = matchesProgress ? normalizeStep(artistProgress?.currentStep, 3, 3, 8) : 3
+            if (artistId && artistSlug) {
+              try {
+                const [detailsResponse, workflowResponse] = await Promise.all([
+                  fetch(`/api/artist/${encodeURIComponent(artistSlug)}`),
+                  fetch(`/api/workflows/artist/${artistId}?workflowName=default`),
+                ])
+                if (!detailsResponse.ok || !workflowResponse.ok) {
+                  throw new Error(`Artist application lookup failed: ${detailsResponse.status}/${workflowResponse.status}`)
+                }
+                const details = await detailsResponse.json()
+                const summary = await workflowResponse.json()
+                nextStep = getNextArtistJoinStep({ ...artist, ...details }, summary)
+              } catch (error) {
+                console.error(`Unable to resolve artist ${artistId} application step; opening saved progress or profile details:`, error.message)
+              }
+            }
             pendingRows.push({
-              id: `pending-artist-${artistId || artistSlug || artistTitle}`,
-              label: `Artist: ${artistTitle}`,
-              href: joinHref,
+              id: pendingId,
+              type: "artist",
+              label: artistTitle,
+              href: buildJoinHrefFromProgress("artist", { slug: artistSlug, currentStep: nextStep }),
               caption: "Complete and publish this artist profile",
             })
-          })
         }
 
-        const checkEntityDraft = async (type, progress, fetchUrlBuilder, label) => {
+        const addEntityApplication = (type, entity, progress) => {
+          const context = type === "vendor" ? mapLinkedVendorToContext(entity) : mapLinkedVenueToContext(entity)
+          const id = `pending-${context.id}`
+          if (getPublishFlag(entity) || pendingRows.some((row) => row.id === id)) return
+          const matchesProgress = toPositiveInteger(context.rawId) === toPositiveInteger(progress?.entityId)
+            || (context.path && context.path === String(progress?.slug || "").trim().toLowerCase())
+          pendingRows.push({
+            id,
+            type,
+            label: context.label,
+            href: buildJoinHrefFromProgress(type, {
+              entityId: context.rawId,
+              slug: context.path || (matchesProgress ? progress?.slug : ""),
+              currentStep: matchesProgress ? progress?.currentStep : 3,
+            }),
+            caption: matchesProgress ? formatStepCaption(progress, 3) : "Complete and publish this profile",
+          })
+        }
+        vendorRows.forEach((entity) => addEntityApplication("vendor", entity, vendorProgress))
+        venueRows.forEach((entity) => addEntityApplication("venue", entity, venueProgress))
+
+        const checkEntityDraft = async (type, progress, fetchUrlBuilder) => {
           const entityId = toPositiveInteger(progress?.entityId)
           if (!entityId) {
             return
           }
+          const linkedRows = type === "vendor" ? vendorRows : venueRows
+          if (linkedRows.some((entity) => {
+            const context = type === "vendor" ? mapLinkedVendorToContext(entity) : mapLinkedVenueToContext(entity)
+            return toPositiveInteger(context?.rawId) === entityId
+          })) return
 
           try {
             const response = await fetch(fetchUrlBuilder(entityId))
-            if (!response.ok) {
-              return
-            }
-
+            if (!response.ok) throw new Error(`${type} ${entityId} lookup failed: ${response.status}`)
             const entityData = await response.json()
-            if (getPublishFlag(entityData)) {
-              return
-            }
-
-            pendingRows.push({
-              id: `pending-${type}-${entityId}`,
-              label,
-              href: buildJoinHrefFromProgress(type, progress),
-              caption: formatStepCaption(progress, 3),
-            })
-          } catch {
-            // Ignore draft resolution failures.
+            addEntityApplication(type, entityData, progress)
+          } catch (error) {
+            console.error(`Unable to resolve pending ${type} application:`, error.message)
           }
         }
 
         await Promise.all([
-          checkEntityDraft("vendor", vendorProgress, (id) => `/api/vendor/byID/${id}`, "Vendor profile"),
-          checkEntityDraft("venue", venueProgress, (id) => `/api/venue/byID/${id}`, "Venue profile"),
+          checkEntityDraft("vendor", vendorProgress, (id) => `/api/vendor/byID/${id}`),
+          checkEntityDraft("venue", venueProgress, (id) => `/api/venue/byID/${id}`),
         ])
 
         const artistDraftId = toPositiveInteger(artistProgress?.entityId)
@@ -774,7 +863,8 @@ export default function LoginProfile({
         if (!hasLinkedArtistMatch && (artistDraftId || artistDraftSlug)) {
           pendingRows.push({
             id: `pending-artist-draft-${artistDraftId || artistDraftSlug}`,
-            label: "Artist draft",
+            type: "artist",
+            label: artistProgress?.title || artistProgress?.name || artistDraftSlug || "Artist draft",
             href: buildJoinHrefFromProgress("artist", artistProgress),
             caption: formatStepCaption(artistProgress, 3),
           })
@@ -786,11 +876,18 @@ export default function LoginProfile({
           setVenueContexts(venueCtxs)
           setUserProfile(userPayload)
           setPendingOnboardingItems(pendingRows)
+          setEntityPortals({
+            vendor: vendorCtxs,
+            venue: venueRows.filter(getPublishFlag).map(mapLinkedVenueToContext),
+            vendorLinked: linkedVendorIds.length > 0,
+            venueLinked: venueRows.length > 0,
+          })
           setIsLoadingEntities(false)
         }
       } catch (error) {
         console.error("Unable to load linked entities for profile context switcher:", error.message)
         if (isMounted) {
+          setArtistWorkspacesError("Artist workspaces are unavailable. Please try again later.")
           setPendingOnboardingItems([])
           setIsLoadingEntities(false)
         }
@@ -798,12 +895,15 @@ export default function LoginProfile({
     }
 
     setIsLoadingEntities(true)
+    setLinkedArtists([])
+    setEntityPortals({ vendor: [], venue: [], vendorLinked: false, venueLinked: false })
+    setArtistWorkspacesError("")
     loadLinkedEntitiesAndUser()
 
     return () => {
       isMounted = false
     }
-  }, [session?.user?.id])
+  }, [session?.user])
 
   useEffect(() => {
     if (isLoadingEntities || availableContexts.length === 0) {
@@ -816,6 +916,7 @@ export default function LoginProfile({
   }, [isLoadingEntities, availableContexts, selectedActiveContextId])
 
   const dropdownRef = useRef(null)
+  const menuButtonRef = useRef(null)
 
   const setOpenValue = useCallback((nextOpen) => {
     if (!nextOpen) {
@@ -830,6 +931,14 @@ export default function LoginProfile({
   }, [isControlled, isOpen, onToggle])
 
   useEffect(() => {
+    function handleKeyDown(event) {
+      if (event.key === "Escape" && !event.defaultPrevented && (isOpen || isContextWindowOpen)) {
+        event.preventDefault()
+        setOpenValue(false)
+        menuButtonRef.current?.focus()
+      }
+    }
+
     function handleClickOutside(event) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         if (isOpen || isContextWindowOpen) {
@@ -840,11 +949,23 @@ export default function LoginProfile({
 
     document.addEventListener("mousedown", handleClickOutside)
     document.addEventListener("touchstart", handleClickOutside)
+    document.addEventListener("keydown", handleKeyDown)
     return () => {
       document.removeEventListener("mousedown", handleClickOutside)
       document.removeEventListener("touchstart", handleClickOutside)
+      document.removeEventListener("keydown", handleKeyDown)
     }
   }, [isOpen, isContextWindowOpen, setOpenValue])
+
+  const renderApplicationLinks = (type) => pendingOnboardingItems
+    .filter((item) => item.type === type)
+    .map((item) => (
+      <li key={item.id}>
+        <Link href={item.href} title={item.caption} onClick={() => setOpenValue(false)} className="min-h-11 sm:min-h-0">
+          Complete Application - {stripHtmlText(item.label)}
+        </Link>
+      </li>
+    ))
 
   const handleContextSwitch = (nextContextId) => {
     const isDifferent = nextContextId && nextContextId !== selectedActiveContextId
@@ -866,11 +987,13 @@ export default function LoginProfile({
   return (
     <div className="relative" ref={dropdownRef}>
       <button
+        ref={menuButtonRef}
         type="button"
         className={`btn btn-ghost btn-circle avatar ${className}`}
         onClick={() => setOpenValue(!isOpen)}
         aria-label="User menu"
         aria-expanded={isOpen}
+        aria-controls={menuId}
         style={activeContext?.color ? { boxShadow: `0 0 0 2px ${activeContext.color}66, 0 0 12px ${activeContext.color}88` } : undefined}
       >
         <div className="w-8 rounded-full overflow-hidden">
@@ -884,7 +1007,7 @@ export default function LoginProfile({
       </button>
 
       {isContextWindowOpen && (
-        <div className="absolute right-0 top-full mt-3 z-80 w-88">
+        <div className="fixed inset-x-4 top-[var(--tag-sb-top,6rem)] mt-3 z-80 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:w-88">
           <ContextSwitcher
               variant="applet"
               title="Switch Active Context"
@@ -912,16 +1035,29 @@ export default function LoginProfile({
       )}
 
       {isOpen && (
-          <ul className="absolute right-0 top-full mt-2 z-50 w-64 rounded-box bg-base-100 p-2 shadow-lg border border-base-content/10 menu menu-sm">
+          <ul id={menuId} aria-label="Account navigation" className="fixed inset-x-4 top-[var(--tag-sb-top,6rem)] mt-2 z-50 max-h-[calc(100dvh-var(--tag-sb-top,6rem)-0.5rem)] overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y rounded-box bg-base-100 p-2 shadow-lg border border-base-content/10 menu menu-sm [&_a]:min-w-0 [&_a]:whitespace-normal [&_a]:[overflow-wrap:anywhere] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:w-80">
             <li className="menu-title">
               <div className="flex flex-col gap-3 px-1 py-1">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-xs font-semibold uppercase tracking-wide">Active Identity</h2>
+                  <button
+                    type="button"
+                    onClick={() => { setOpenValue(false); signOut() }}
+                    aria-label="Sign Out"
+                    title="Sign Out"
+                    className="btn btn-ghost btn-xs shrink-0 text-error min-h-11 min-w-11 sm:min-h-0 sm:min-w-0"
+                  >
+                    Sign Out
+                    <LogOut className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
                 <div className="flex items-start justify-between gap-2">
                   <div
                     className="rounded-box border border-base-300 bg-base-200/60 p-2 text-xs text-base-content/80 space-y-1.5 flex-1 min-w-0"
                     style={activeContext?.color ? { borderColor: `${activeContext.color}55` } : undefined}
                   >
                     <div className="flex items-center justify-between gap-1">
-                      <span className="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">Active Identity</span>
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">Current context</span>
                       <span
                         className="badge badge-xs capitalize"
                         style={
@@ -966,78 +1102,114 @@ export default function LoginProfile({
                   </button>
                 </div>
 
-                {pendingOnboardingItems.length > 0 ? (
-                  <div className="rounded-box border border-warning/40 bg-warning/10 p-2 text-xs text-base-content/80">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-warning">Pending onboarding</span>
-                      <Link
-                        href="/join"
-                        onClick={() => setOpenValue(false)}
-                        className="link link-warning text-[11px] font-semibold"
-                      >
-                        Open Join
-                      </Link>
-                    </div>
-                    <div className="mt-1 text-[11px] text-base-content/70">
-                      {pendingOnboardingItems.length} pending {pendingOnboardingItems.length === 1 ? "profile" : "profiles"} to finish and publish.
-                    </div>
-                  </div>
-                ) : null}
-
-                <div className="rounded-box border border-base-300 bg-base-200/60 p-1">
-                  <div className="grid grid-cols-2 gap-1">
-                    <button
-                      type="button"
-                      className={`btn btn-xs ${activeMode === "browse" ? "btn-primary" : "btn-ghost"}`}
-                      onClick={() => setActiveMode("browse")}
-                      aria-pressed={activeMode === "browse"}
-                    >
-                      <Compass className="h-3.5 w-3.5" />
-                      Browse
-                    </button>
-                    <button
-                      type="button"
-                      className={`btn btn-xs ${activeMode === "buy" ? "btn-primary" : "btn-ghost"}`}
-                      onClick={() => setActiveMode("buy")}
-                      aria-pressed={activeMode === "buy"}
-                    >
-                      <ShoppingBag className="h-3.5 w-3.5" />
-                      Buy
-                    </button>
-                  </div>
-                </div>
               </div>
             </li>
+            <li className="border-t border-base-content/10 mt-2 pt-2">
+              <h2 className="menu-title text-xs font-semibold uppercase tracking-wide">Dashboard Navigation</h2>
+              <ul aria-label="Dashboard navigation" className="ml-0 pl-0 before:hidden">
             <li>
-              <Link href="/portal/user" onClick={() => setOpenValue(false)}>
+              <Link href="/portal/user" onClick={() => setOpenValue(false)} className="min-h-11 sm:min-h-0">
                 <LayoutDashboard className="w-4 h-4" />
-                My Dashboard
+                User Dashboard
               </Link>
+              <ul aria-label="User dashboard tools">
+                {renderApplicationLinks("user")}
+                <li>
+                  <Link href="/portal/user/profile" onClick={() => setOpenValue(false)} className="min-h-11 sm:min-h-0">
+                    <User className="w-4 h-4" />
+                    Profile
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/portal/user/preferences" onClick={() => setOpenValue(false)} className="min-h-11 sm:min-h-0">
+                    <SlidersHorizontal className="w-4 h-4" />
+                    Preferences
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/portal/user/settings" onClick={() => setOpenValue(false)} className="min-h-11 sm:min-h-0">
+                    <Settings className="w-4 h-4" />
+                    Settings
+                  </Link>
+                </li>
+              </ul>
             </li>
-            <li>
-              <Link href="/portal/user/profile" onClick={() => setOpenValue(false)}>
-                <User className="w-4 h-4" />
-                Profile
-              </Link>
+            {showArtistDashboard ? (
+              <li>
+                <Link href="/portal/artist" onClick={() => setOpenValue(false)} className="min-h-11 sm:min-h-0">
+                  <Users className="w-4 h-4" />
+                  Artist Dashboard
+                </Link>
+                <ul aria-label="Artist workspaces">
+                  {renderApplicationLinks("artist")}
+                  {artistWorkspaces.map((workspace) => (
+                    <li key={workspace.id}>
+                      {workspace.path ? (
+                        <Link href={`/portal/artist/${encodeURIComponent(workspace.path)}`} onClick={() => setOpenValue(false)} className="min-h-11 sm:min-h-0">
+                          {workspace.label}&apos;s Workspace
+                        </Link>
+                      ) : (
+                        <span aria-disabled="true" className="flex-col items-start">
+                          <span>{workspace.label}&apos;s Workspace</span>
+                          <span className="text-xs">Finish registration to open this workspace.</span>
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                  {artistWorkspaces.length === 0 && !pendingOnboardingItems.some((item) => item.type === "artist") && !artistWorkspacesError ? (
+                    <li><p role="status" className="text-xs text-base-content/70">{isLoadingEntities ? "Loading artist workspaces..." : "No linked artist workspaces yet."}</p></li>
+                  ) : null}
+                </ul>
+              </li>
+            ) : null}
+            {entityDashboardGroups.map((group) => (
+              <li key={group.type}>
+                <Link href={`/portal/${group.type}`} onClick={() => setOpenValue(false)} className="min-h-11 sm:min-h-0">
+                  <group.Icon className="w-4 h-4" />
+                  {group.label}
+                </Link>
+                <ul aria-label={`${group.type === "vendor" ? "Vendor" : "Venue"} workspaces`}>
+                  {renderApplicationLinks(group.type)}
+                  {group.workspaces.map((workspace) => (
+                    <li key={workspace.id}>
+                      {workspace.path ? (
+                        <Link href={`/portal/${group.type}/${encodeURIComponent(workspace.path)}`} onClick={() => setOpenValue(false)} className="min-h-11 sm:min-h-0">
+                          {stripHtmlText(workspace.label)}&apos;s Workspace
+                        </Link>
+                      ) : (
+                        <span aria-disabled="true">Workspace path is unavailable for {stripHtmlText(workspace.label)}.</span>
+                      )}
+                    </li>
+                  ))}
+                  {group.workspaces.length === 0 && !pendingOnboardingItems.some((item) => item.type === group.type) ? (
+                    <li><p role="status" className="text-xs text-base-content/70">Workspace details are unavailable. Open the dashboard to view your accounts.</p></li>
+                  ) : null}
+                </ul>
+              </li>
+            ))}
+            {showModeratorDashboard ? (
+              <li>
+                <Link href="/portal/staff/moderation" onClick={() => setOpenValue(false)} className="min-h-11 sm:min-h-0">
+                  <Shield className="w-4 h-4" />
+                  Moderator Dashboard
+                </Link>
+              </li>
+            ) : null}
+            {showStaffDashboard ? (
+              <li>
+                <Link href="/portal/staff" onClick={() => setOpenValue(false)} className="min-h-11 sm:min-h-0">
+                  <Shield className="w-4 h-4" />
+                  Staff Dashboard
+                </Link>
+              </li>
+            ) : null}
+            {artistWorkspacesError ? (
+              <li><p role="alert" className="text-xs text-error">{artistWorkspacesError}</p></li>
+            ) : null}
+              </ul>
             </li>
-            <li>
-              <Link href="/portal/user/preferences" onClick={() => setOpenValue(false)}>
-                <SlidersHorizontal className="w-4 h-4" />
-                Preferences
-              </Link>
-            </li>
-            <li>
-              <Link href="/portal/user/settings" onClick={() => setOpenValue(false)}>
-                <Settings className="w-4 h-4" />
-                Settings
-              </Link>
-            </li>
-            <div className="divider my-1"></div>
-            <li>
-              <button onClick={() => { setOpenValue(false); signOut() }} className="text-error">
-                <LogOut className="w-4 h-4" />
-                Sign Out
-              </button>
+            <li className="menu-title border-t border-base-content/10 mt-2 pt-2">
+              <PalettePicker variant="inline" />
             </li>
           </ul>
         )}

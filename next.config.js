@@ -18,6 +18,18 @@ const nextConfig = {
   output: 'standalone',
   // Bundle the CommonJS sanitizer and its ESM parser for server-side rendering.
   transpilePackages: ['sanitize-html', 'htmlparser2'],
+  turbopack: {},
+  webpack(config, { isServer }) {
+    if (isServer) {
+      // Keep the parser tree synchronous for sanitize-html's CommonJS require.
+      const parserPackages = /^(htmlparser2|domhandler|domelementtype|domutils|dom-serializer|entities)(\/|$)/
+      config.externals = config.externals.map((external) => {
+        if (typeof external !== 'function') return external
+        return async (context) => parserPackages.test(context.request) ? undefined : external(context)
+      })
+    }
+    return config
+  },
   reactStrictMode: true,
   allowedDevOrigins: ['10.0.2.2'],
   env: {

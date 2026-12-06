@@ -532,16 +532,20 @@ const DirectMessages = ({
                     {!isEditing && isOwnMessage && !readOnly && (
                         <div className="flex gap-2 mt-2">
                             <button 
+                                type="button"
+                                aria-label="Edit message"
                                 className="btn btn-xs btn-ghost"
                                 onClick={() => handleEditMessage(message.id)}
                             >
-                                <IoCreateOutline />
+                                <IoCreateOutline aria-hidden="true" />
                             </button>
                             <button 
+                                type="button"
+                                aria-label="Delete message"
                                 className="btn btn-xs btn-ghost text-error"
                                 onClick={() => handleDeleteMessage(message.id)}
                             >
-                                <IoTrashOutline />
+                                <IoTrashOutline aria-hidden="true" />
                             </button>
                         </div>
                     )}
@@ -736,10 +740,12 @@ const DirectMessages = ({
                             <div key={idx} className="badge badge-lg gap-2">
                                 <span className="truncate max-w-[150px]">{file.name}</span>
                                 <button 
+                                    type="button"
+                                    aria-label={`Remove attachment ${file.name}`}
                                     onClick={() => handleRemoveFile(idx)}
                                     className="btn btn-ghost btn-xs btn-circle"
                                 >
-                                    <IoCloseCircle />
+                                    <IoCloseCircle aria-hidden="true" />
                                 </button>
                             </div>
                         ))}
@@ -768,6 +774,8 @@ const DirectMessages = ({
                             className="hidden"
                         />
                         <button 
+                            type="button"
+                            aria-label="Attach file"
                             className="btn btn-sm btn-circle btn-ghost"
                             onClick={() => fileInputRef.current?.click()}
                             disabled={uploadingFiles}
@@ -787,6 +795,8 @@ const DirectMessages = ({
                         </div>
                         
                         <button 
+                            type="button"
+                            aria-label="Send message"
                             className="btn btn-sm btn-circle btn-primary"
                             onClick={handleSendMessage}
                             disabled={uploadingFiles || (!newMessageContent.trim() && selectedFiles.length === 0)}
@@ -794,7 +804,7 @@ const DirectMessages = ({
                             {uploadingFiles ? (
                                 <span className="loading loading-spinner loading-xs"></span>
                             ) : (
-                                <IoSend />
+                                <IoSend aria-hidden="true" />
                             )}
                         </button>
                     </div>

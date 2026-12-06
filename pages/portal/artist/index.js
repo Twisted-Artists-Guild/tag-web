@@ -19,6 +19,7 @@ import TagSEO from "@/components/TagSEO"
 import { authOptions } from "@/pages/api/auth/[...nextauth]"
 import { isAdmin, isArtist, isStaff } from "@/utils/authHelpers"
 import serverFetch from "@/libs/serverFetch"
+import { getNextArtistJoinStep } from "@/utils/onboarding/artistWorkflow"
 
 function SectionHeading({ children }) {
 	return <h2 className="text-xs font-semibold text-base-content/50 uppercase tracking-widest">{children}</h2>
@@ -35,32 +36,6 @@ const ARTIST_ACCENT_CLASSES = [
 
 function getArtistAccentClass(index) {
 	return ARTIST_ACCENT_CLASSES[index % ARTIST_ACCENT_CLASSES.length]
-}
-
-function hasBusinessDetails(artist) {
-	const city = String(artist?.city ?? artist?.City ?? "").trim()
-	const region = String(artist?.stateOrProvince ?? artist?.StateOrProvince ?? "").trim()
-	const postal = String(artist?.zipCode ?? artist?.ZipCode ?? artist?.postalCode ?? artist?.PostalCode ?? "").trim()
-	const country = String(artist?.country ?? artist?.Country ?? "").trim()
-	return Boolean(city && region && postal && country)
-}
-
-function getNextArtistJoinStep(artist, workflowSummary) {
-	const steps = Array.isArray(workflowSummary?.steps) ? workflowSummary.steps : []
-	const completed = new Set(
-		steps
-			.filter((step) => Boolean(step?.isCompleted))
-			.map((step) => String(step?.stepKey || "").trim().toLowerCase()),
-	)
-
-	if (!completed.has("accepted_tc")) return 1
-	if (!completed.has("reserved_slug")) return 2
-	if (!completed.has("added_bio")) return 3
-	if (!hasBusinessDetails(artist)) return 4
-	if (!completed.has("uploaded_photos")) return 5
-	if (!completed.has("private_contacts")) return 6
-	if (!completed.has("added_contacts")) return 7
-	return 8
 }
 
 function MyArtistsCard({ registeredArtists }) {
