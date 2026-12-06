@@ -59,6 +59,7 @@ Two optional scripts in the API repo's `sql_scripts/` (local or test databases o
 | `tomorrow-show` | User 2 has a ticket; the 24 hour reminder appears |
 | `sold-out-show` | Capacity 3, all sold: the page shows Sold out |
 | `paid-upcoming` | No tickets sold: buy General ($15) and VIP ($40) with Stripe test cards |
+| `artist-show`, `cirque-night` | Artist-owned: open `/artists/ArtByEm` and `/artists/QC_Cirque` and see them under Upcoming Events. User 2 manages Art by Em, user 3 manages Queen City Cirque (sign in as them to edit as an artist owner) |
 
 Buyers are existing users 1 to 6; users 1, 2 and 3 can sign in locally. Sample paid orders use made-up payment ids, so refunding them through
 Stripe fails; to test a refund make a real test-mode purchase on `paid-upcoming` first.
