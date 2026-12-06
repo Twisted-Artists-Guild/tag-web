@@ -10,139 +10,28 @@
  Open source · low-profit · human-first*/
 import Image from "next/image"
 import Link from "next/link"
-import { BuildingIcon, GraduationCapIcon, CheckIcon, HeartIcon, MessageCircleIcon, EyeIcon, CalendarIcon } from "lucide-react"
+import { CalendarIcon } from "lucide-react"
 import { getRandomStockPhotoByCategory } from "@/utils/stockPhotos"
-import { useState } from "react"
 import TagSEO from "@/components/TagSEO"
-import UnifiedCard from "@/components/cards/UnifiedCard"
 import EventDiscoveryList from "@/components/events/EventDiscoveryList"
 import { buildPageQuery, parseDiscoveryQuery } from "@/utils/event-discovery"
 import { useRouter } from "next/router"
 
-const performanceCards = [
-  {
-    id: "music-events",
-    title: "Music Events",
-    description: "Experience electrifying performances from bands and DJs that push the boundaries of sound.",
-    image: "https://tagstatic.blob.core.windows.net/pexels/pexels-joshsorenson-995301-drummer.jpg",
-    alt: "Drummer performing on stage",
-    primaryBadge: "Music",
-    secondaryBadge: "Live",
-    enableSocial: true,
-    imageClassName: "w-full group-hover:scale-105 transition-transform duration-300",
-  },
-  {
-    id: "circus-acrobatics",
-    title: "Circus & Acrobatics",
-    description: "Be amazed by gravity-defying performances that blend artistry with physical prowess.",
-    image: "https://tagstatic.blob.core.windows.net/pexels/pexels-victorfreitas-733767-sultrysax.jpg",
-    alt: "Saxophone player performing",
-    primaryBadge: "Circus",
-    secondaryBadge: "Performances",
-    imageClassName: "w-full",
-  },
-  {
-    id: "dance-performance",
-    title: "Theater & Dance",
-    description: "Immerse yourself in storytelling through movement and drama from innovative troupes.",
-    image: "https://tagstatic.blob.core.windows.net/pexels/pexels-marcela-alessandra-789314-1885213-pianist.jpg",
-    alt: "Pianist performing on stage",
-    primaryBadge: "Performing Arts",
-    secondaryBadge: "Tickets",
-    imageClassName: "w-full",
-  },
-]
+const pageDescription = "Find DJs, live bands, dance troupes, circus acts, theater, exhibitions, artist talks, classes, and workshops."
 
-const academicSupportColumns = [
-  {
-    title: "Museums & Exhibitions",
-    description:
-      "We partner with museums and galleries to bring curated exhibitions that showcase diverse artistic expressions. These collaborations create spaces where art can be experienced, contemplated, and discussed.",
-    items: ["Curated exhibitions", "Artist talks and panels", "Interactive installations"],
-    Icon: BuildingIcon,
-  },
-  {
-    title: "Classes & Workshops",
-    description:
-      "Our educational programs connect aspiring artists with experts in various fields. From beginner workshops to advanced masterclasses, we foster learning environments that encourage growth and experimentation.",
-    items: ["Hands-on workshops", "Expert-led masterclasses", "Ongoing education series"],
-    Icon: GraduationCapIcon,
-  },
-]
-
-const attendeeTestimonials = [
-  {
-    quote:
-      "The dance performance was absolutely mesmerizing. I've never seen such a perfect blend of technique and emotion. Worth every penny!",
-    name: "Maria J.",
-    role: "Dance performance attendee",
-  },
-  {
-    quote:
-      "The sculpture workshop completely changed how I approach my art. The instructor was knowledgeable and provided personalized guidance.",
-    name: "David R.",
-    role: "Workshop participant",
-  },
-  {
-    quote:
-      "The exhibition was incredible - such diverse perspectives and styles. I left feeling inspired and with a deeper appreciation for contemporary art.",
-    name: "Sarah T.",
-    role: "Exhibition visitor",
-  },
-]
-
-/**
- * Events landing page showcasing the vision for TAG events
- * Features both performance art events and academic support offerings
- */
 export default function EventsLanding() {
   const router = useRouter()
   const filters = parseDiscoveryQuery(router.query)
   const changeFilters = (next) => router.push({ pathname: "/events", query: buildPageQuery(next), hash: "browse" }, undefined, { shallow: true })
   const pageMetaData = {
     title: "Events",
-    description: "Find upcoming art events, performances, and workshops. Attend, promote, and build community with.",
+    description: pageDescription,
     keywords: "art events, performances, showcases, creative workshops, artist community",
     og: {
       title: "Platform Events",
-      description: "Find art events, performances, and workshops across the Platform community.",
+      description: pageDescription,
     },
   }
-
-  // Social data state for events
-  const [socialData, setSocialData] = useState({
-    "music-events": { views: 2145, loves: 234, comments: 87, shares: 156, attending: 89 },
-    "circus-acrobatics": { views: 1876, loves: 189, comments: 64, shares: 128, attending: 67 },
-    "dance-performance": { views: 2567, loves: 312, comments: 103, shares: 201, attending: 134 },
-    "sculpture-workshop": { views: 1234, loves: 145, comments: 56, shares: 89, attending: 78 },
-    "mixed-media": { views: 1654, loves: 198, comments: 72, shares: 134, attending: 92 }
-  });
-
-  const handleSocialAction = (eventId, action) => {
-    setSocialData(prev => ({
-      ...prev,
-      [eventId]: {
-        ...prev[eventId],
-        [action]: prev[eventId][action] + 1
-      }
-    }));
-  };
-
-  const renderStars = () => (
-    <div className="flex mb-4">
-      {[...Array(5)].map((_, i) => (
-        <svg
-          key={i}
-          xmlns="http://www.w3.org/2000/svg"
-          className="h-5 w-5 text-yellow-400"
-          viewBox="0 0 20 20"
-          fill="currentColor"
-        >
-          <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-        </svg>
-      ))}
-    </div>
-  )
 
   return (
     
@@ -156,7 +45,7 @@ export default function EventsLanding() {
             Experience Performance Art Event Management Like Never Before
           </h1>
           <p className="text-xl md:text-2xl mb-8 max-w-3xl mx-auto text-white">
-            Where performance meets passion and education ignites creativity
+            {pageDescription}
           </p>
           {/* Social Features Badge */}
           <div className="badge badge-secondary badge-lg gap-2 mb-6">
@@ -190,146 +79,6 @@ export default function EventsLanding() {
         <section id="browse" className="py-12 bg-base-100 rounded-box shadow-lg px-6 mb-12 scroll-mt-20">
           <h2 className="text-2xl font-bold mb-4 border-b pb-2 text-primary text-center">Upcoming Events</h2>
           {router.isReady && <EventDiscoveryList filters={filters} onFiltersChange={changeFilters} />}
-        </section>
-        {/* Vision Statement */}
-        <section className="py-12 bg-base-100 rounded-box shadow-lg px-6 mb-12">
-          <div className="max-w-3xl mx-auto text-center">
-            <h2 className="text-2xl font-bold mb-4 border-b pb-2 text-primary">Our Vision</h2>
-            <p className="text-lg md:text-xl mb-8 text-base-content/80">
-              At Twisted Artists Guild, we believe in creating transformative experiences through the power of art. Our
-              events bring together diverse artistic expressions, fostering community engagement and cultural enrichment
-              while supporting artists in their creative journeys.
-            </p>
-          </div>
-        </section>
-
-        
-
-        {/* Performance Art Section */}
-        <section className="py-12 bg-base-100 rounded-box shadow-lg px-6 mb-12">
-          <h2 className="text-2xl font-bold mb-4 border-b pb-2 text-primary text-center">Performance Art</h2>
-          <p className="text-xl text-center mb-12 text-secondary">
-            A performance is art on display at a venue for a given time
-          </p>
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-10">
-            {performanceCards.map((card) => (
-              <div key={card.id} className="self-start">
-                <UnifiedCard
-                  title={card.title}
-                  summary={card.description}
-                  image={card.image}
-                  imageAlt={card.alt}
-                  badge={card.primaryBadge}
-                  tags={[card.secondaryBadge]}
-                  size="md"
-                  showImpressions={false}
-                  showComments={false}
-                  showReport={false}
-                  footer={card.enableSocial ? (
-                    <div className="flex items-center gap-3 border-t border-base-300 pt-3">
-                      <div className="flex items-center gap-1 text-base-content/70">
-                        <EyeIcon className="h-4 w-4" />
-                        <span className="text-xs">{socialData[card.id].views}</span>
-                      </div>
-                      <button
-                        onClick={() => handleSocialAction(card.id, "loves")}
-                        className="flex items-center gap-1 text-error transition-transform hover:scale-105"
-                      >
-                        <HeartIcon className="h-4 w-4" />
-                        <span className="text-xs">{socialData[card.id].loves}</span>
-                      </button>
-                      <div className="flex items-center gap-1 text-base-content/70">
-                        <MessageCircleIcon className="h-4 w-4" />
-                        <span className="text-xs">{socialData[card.id].comments}</span>
-                      </div>
-                      <button
-                        onClick={() => handleSocialAction(card.id, "attending")}
-                        className="flex items-center gap-1 text-success transition-transform hover:scale-105"
-                      >
-                        <CalendarIcon className="h-4 w-4" />
-                        <span className="text-xs">{socialData[card.id].attending}</span>
-                      </button>
-                    </div>
-                  ) : null}
-                />
-              </div>
-            ))}
-          </div>
-          <div className="mt-12 text-center">
-            <div className="p-6 bg-base-200 rounded-lg max-w-2xl mx-auto text-base-content/80">
-              <p className="text-lg mb-4">
-                <span className="font-bold">Every event offers tickets</span> - whether free or for purchase - providing
-                access to extraordinary artistic experiences.
-              </p>
-              <p className="text-lg">
-                Take home a piece of the experience with our <span className="font-bold">branded merchandise</span>,
-                supporting artists while showcasing your love for the arts.
-              </p>
-            </div>
-          </div>
-        </section>
-        {/* Academic Support Section */}
-        <section className="py-12 bg-base-100 rounded-box shadow-lg px-6 mb-12">
-          <h2 className="text-2xl font-bold mb-4 border-b pb-2 text-primary text-center">Academic Support</h2>
-          <p className="text-xl text-center mb-12 text-secondary">
-            Education and exhibitions that inspire and nurture artistic talent
-          </p>
-          <div className="grid md:grid-cols-2 gap-16 max-w-6xl mx-auto">
-            {academicSupportColumns.map((column) => (
-              <div key={column.title} className="flex flex-col items-center md:items-start">
-                <div className="w-24 h-24 rounded-full bg-purple-600 flex items-center justify-center mb-6">
-                  <column.Icon className="w-12 h-12 text-white" />
-                </div>
-                <h3 className="text-2xl font-bold mb-4 text-primary">{column.title}</h3>
-                <p className="text-lg text-base-content/80">{column.description}</p>
-                <ul className="mt-6 space-y-2 text-base-content/80">
-                  {column.items.map((item) => (
-                    <li key={item} className="flex items-center">
-                      <span className="bg-purple-500 rounded-full p-1 mr-2">
-                        <CheckIcon className="h-4 w-4 text-white" />
-                      </span>
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </section>
-        {/* Call to Action */}
-        <section className="py-16 bg-linear-to-r from-purple-800 to-pink-700 rounded-box shadow-lg px-6 mb-12">
-          <div className="container mx-auto px-4 text-center">
-            <h2 className="text-3xl md:text-4xl font-bold mb-6 text-base-100">Ready to Experience the Art?</h2>
-            <p className="text-xl mb-8 max-w-2xl mx-auto text-base-100">
-              Join us at our next event or workshop and become part of our creative community.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link href="/events/calendar" className="btn btn-lg glass">
-                Event Calendar
-              </Link>
-              <Link href="/newsletter" className="btn btn-lg btn-primary">
-                Subscribe to Updates
-              </Link>
-            </div>
-          </div>
-        </section>
-        {/* Testimonials */}
-        <section className="py-12 bg-base-100 rounded-box shadow-lg px-6 mb-12">
-          <h2 className="text-2xl font-bold mb-4 border-b pb-2 text-primary text-center">What Attendees Say</h2>
-          <div className="grid md:grid-cols-3 gap-8">
-            {attendeeTestimonials.map((testimonial) => (
-              <div key={testimonial.name} className="card bg-base-200 shadow-xl">
-                <div className="card-body">
-                  {renderStars()}
-                  <p className="text-base-content/80">&ldquo;{testimonial.quote}&rdquo;</p>
-                  <div className="mt-4">
-                    <h3 className="font-bold text-primary">{testimonial.name}</h3>
-                    <p className="text-sm opacity-70 text-base-content/70">{testimonial.role}</p>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
         </section>
       </main>
     </div>
