@@ -24,6 +24,73 @@ function loadJsx(path, modules = {}, exportName = 'default') {
   return output.exports[exportName]
 }
 
+function createHeaderFixture(user = null) {
+  const states = []
+  const refs = []
+  const panelChanges = []
+  let stateIndex = 0
+  let refIndex = 0
+  const empty = () => null
+  const LoginProfile = () => null
+  const MobileMenu = () => null
+  const Header = loadJsx('./Header.js', {
+    react: {
+      ...React,
+      useEffect: () => {},
+      useCallback: (callback) => callback,
+      useMemo: (callback) => callback(),
+      useRef: (initial) => {
+        const index = refIndex++
+        refs[index] ??= { current: initial }
+        return refs[index]
+      },
+      useState: (initial) => {
+        const index = stateIndex++
+        if (!(index in states)) states[index] = typeof initial === 'function' ? initial() : initial
+        return [states[index], (next) => {
+          states[index] = typeof next === 'function' ? next(states[index]) : next
+        }]
+      },
+    },
+    'next/link': (props) => React.createElement('a', props),
+    'next/image': (props) => React.createElement('img', props),
+    'next/router': { useRouter: () => ({ asPath: '/', events: {} }) },
+    'next-auth/react': { useSession: () => ({ data: user ? { user } : null }) },
+    '@/components/LayoutProvider': { useLayout: () => ({
+      isHeaderVisible: true, isLeftSidebarVisible: false, isRightSidebarVisible: false,
+      toggleLeftSidebar: (...args) => panelChanges.push(['browse', ...args]),
+      toggleRightSidebar: (...args) => panelChanges.push(['cart', ...args]),
+    }) },
+    '@/components/cart/CartContext': { useCart: () => ({ cartCount: 2 }) },
+    '@/components/Header/nav-links': navLinks,
+    '@/components/Header/LoginProfile': LoginProfile,
+    '@/components/Header/NotificationsDropdown': empty,
+    '@/components/Header/MessagesApplet': empty,
+    '@/components/forms/bug-report': empty,
+    '@/components/Header/MobileMenu': MobileMenu,
+    '@/components/Header/notification-items': { buildHeaderNotifications: () => [] },
+    '@/utils/event-notifications': {},
+  })
+  return {
+    LoginProfile, MobileMenu, panelChanges,
+    render: () => {
+      stateIndex = 0
+      refIndex = 0
+      return Header()
+    },
+  }
+}
+
+function findElement(tree, predicate) {
+  if (!React.isValidElement(tree)) return undefined
+  if (predicate(tree)) return tree
+  for (const child of React.Children.toArray(tree.props.children)) {
+    const match = findElement(child, predicate)
+    if (match) return match
+  }
+  return undefined
+}
+
 function renderAccountMenu({
   user = { id: '7', name: 'Preview User', roles: ['artist'] },
   artists = [],
@@ -198,36 +265,83 @@ test('account menu reports unavailable artist workspaces rather than an empty ac
   assert.doesNotMatch(html, /No linked artist workspaces yet/)
 })
 
-test('header and mobile logo links describe their destinations through image alternatives', () => {
-  const empty = () => null
+test('header logo links describe home and feed destinations, and the mobile menu contains only page links', () => {
   const modules = {
     'next/link': (props) => React.createElement('a', props),
-    'next/image': (props) => React.createElement('img', props),
     'next/router': { useRouter: () => ({ asPath: '/', events: {} }) },
-    'next-auth/react': { useSession: () => ({ data: null }) },
-    '@/components/LayoutProvider': { useLayout: () => ({ isHeaderVisible: true }) },
-    '@/components/cart/CartContext': { useCart: () => ({ cartCount: 0 }) },
     '@/components/Header/nav-links': navLinks,
-    '@/components/Header/LoginProfile': empty,
-    '@/components/Header/NotificationsDropdown': empty,
-    '@/components/Header/MessagesApplet': empty,
-    '@/components/forms/bug-report': empty,
-    '@/components/Header/PalettePicker': () => React.createElement('span', { 'data-testid': 'standalone-palette' }),
-    '@/components/Header/MobileMenu': empty,
-    '@/components/Header/notification-items': { buildHeaderNotifications: () => [] },
-    '@/utils/event-notifications': {},
   }
-  const Header = loadJsx('./Header.js', modules)
   const MobileMenu = loadJsx('./MobileMenu.js', modules)
-  const header = renderToStaticMarkup(React.createElement(Header))
+  const header = renderToStaticMarkup(createHeaderFixture().render())
   assert.match(header, /<a[^>]*href="\/"[^>]*><img[^>]*alt="Twisted Artists Guild home"/)
   assert.match(header, /<a[^>]*href="\/feed"[^>]*><img[^>]*alt="Bloomscroll, the art feed"/)
   assert.doesNotMatch(header, /standalone-palette/)
   const menu = renderToStaticMarkup(React.createElement(MobileMenu, {
-    id: 'mobile-menu', open: true, onClose: empty, isSignedIn: false,
+    id: 'mobile-menu', open: true, onClose: () => {}, activeHref: '/venues',
   }))
-  assert.match(menu, /<a[^>]*href="\/feed"[^>]*><img[^>]*alt="Bloomscroll, the art feed"/)
-  assert.doesNotMatch(menu, /standalone-palette/)
+  assert.match(menu, /<nav[^>]*aria-label="Main page navigation"/)
+  for (const link of NAV_LINKS) assert.ok(menu.includes(`href="${link.href}"`))
+  assert.match(menu, /href="\/venues"[^>]*aria-current="page"/)
+  assert.doesNotMatch(menu, /href="\/feed"|Sign in|Report a bug|tag-pal/)
+})
+
+test('header keeps messages and notifications outside separate navigation and systems sections', () => {
+  const fixture = createHeaderFixture({ id: '7', name: 'Preview User' })
+  const tree = fixture.render()
+  const systems = findElement(tree, (element) => element.props['aria-label'] === 'System controls')
+  const navigation = findElement(tree, (element) => element.props.className === 'tag-header__navigation')
+  assert.ok(systems)
+  assert.ok(navigation)
+  for (const label of ['Messages', 'Notifications']) {
+    assert.ok(findElement(tree, (element) => element.props['aria-label'] === label))
+    assert.equal(findElement(systems, (element) => element.props['aria-label'] === label), undefined)
+  }
+  assert.ok(findElement(systems, (element) => element.props['aria-label'] === 'Search'))
+  assert.ok(findElement(systems, (element) => element.type === fixture.LoginProfile))
+  assert.ok(findElement(navigation, (element) => element.props['aria-label'] === 'Open navigation menu'))
+  assert.equal(findElement(navigation, (element) => element.props['aria-label'] === 'Open system controls'), undefined)
+  for (const [label, href] of [['Twisted Artists Guild home', '/'], ['Bloomscroll, the art feed', '/feed']]) {
+    const link = findElement(tree, (element) => element.props['aria-label'] === label)
+    assert.equal(link.props.href, href)
+    assert.doesNotMatch(link.props.className, /wide-only/)
+  }
+})
+
+test('header menu toggles stay independent, account remains accessible in systems, and panel actions close systems', () => {
+  const fixture = createHeaderFixture({ id: '7', name: 'Preview User' })
+  let tree = fixture.render()
+  const button = (label) => findElement(tree, (element) => element.type === 'button' && element.props['aria-label'] === label)
+  const systems = () => findElement(tree, (element) => element.props['aria-label'] === 'System controls')
+  const account = () => findElement(tree, (element) => element.type === fixture.LoginProfile)
+  const navigation = () => findElement(tree, (element) => element.type === fixture.MobileMenu)
+  button('Open system controls').props.onClick()
+  tree = fixture.render()
+  assert.match(systems().props.className, /is-open/)
+  account().props.onToggle()
+  tree = fixture.render()
+  assert.equal(account().props.isOpen, true)
+  assert.match(systems().props.className, /is-open/)
+  button('Messages').props.onClick()
+  tree = fixture.render()
+  assert.equal(account().props.isOpen, false)
+  assert.doesNotMatch(systems().props.className, /is-open/)
+  assert.equal(button('Messages').props['aria-expanded'], true)
+  button('Open navigation menu').props.onClick()
+  tree = fixture.render()
+  assert.equal(navigation().props.open, true)
+  assert.equal(button('Messages').props['aria-expanded'], false)
+  button('Open system controls').props.onClick()
+  tree = fixture.render()
+  assert.equal(navigation().props.open, false)
+  button('Open browse panel').props.onClick()
+  tree = fixture.render()
+  assert.doesNotMatch(systems().props.className, /is-open/)
+  button('Open system controls').props.onClick()
+  tree = fixture.render()
+  button('Open cart, 2 items').props.onClick()
+  tree = fixture.render()
+  assert.doesNotMatch(systems().props.className, /is-open/)
+  assert.deepEqual(fixture.panelChanges, [['browse'], ['cart']])
 })
 
 test('Venues is in the shared navigation, next to Events', () => {

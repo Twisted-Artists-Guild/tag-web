@@ -42,6 +42,7 @@ function safeJsonParse(text, fallback) {
 }
 
 export default function BugReportControl({
+	children,
 	isEmbedded = false,
 	defaultShortDescription = "",
 	defaultExpectedBehavior = "",
@@ -213,6 +214,7 @@ export default function BugReportControl({
 					onClick={togglePanel}
 				>
 					<Bug size={18} />
+					{children}
 				</button>
 			)}
 
