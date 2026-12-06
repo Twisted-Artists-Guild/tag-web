@@ -361,6 +361,50 @@ test("the news listing matches the blog layout without a newsletter callout and 
   assert.match(render({ items: [], nextCursor: null, error: "News unavailable" }), /role="alert"[^>]*>News unavailable/)
 })
 
+test("the news landing page keeps static content available when its API is unavailable", async (t) => {
+  const errors = []
+  t.mock.method(console, "error", (...args) => errors.push(args))
+  let fetchNews
+  const { default: News, getServerSideProps } = loadJsx("../pages/news/index.js", {
+    "next/link": (props) => React.createElement("a", props),
+    "@/components/TagSEO": () => null,
+    "@/components/page-management-panel": () => null,
+    "@/components/cards/card_news": () => null,
+    "@/libs/serverFetch": () => fetchNews(),
+  })
+
+  for (const request of [
+    async () => new Response(null, { status: 404 }),
+    async () => new Response(null, { status: 503 }),
+    async () => { throw new Error("Connection refused") },
+  ]) {
+    fetchNews = request
+    const res = {}
+    const { props } = await getServerSideProps({ query: {}, res })
+    assert.equal(res.statusCode, 200)
+    assert.deepEqual(props.items, [])
+    assert.equal(props.nextCursor, null)
+    const html = renderToStaticMarkup(React.createElement(News, props))
+    assert.match(html, /The Arts Record/)
+    assert.match(html, /The public record of creative communities\./)
+    assert.match(html, /href="\/news\/about"/)
+    assert.match(html, /role="alert"[^>]*>News is temporarily unavailable/)
+    assert.doesNotMatch(html, /No published news stories|Older stories/)
+  }
+  assert.equal(errors.length, 3)
+
+  const items = [{ newsStoryID: 5, title: "Community update" }]
+  fetchNews = async () => Response.json({ items, nextCursor: 5 })
+  const { props } = await getServerSideProps({ query: {}, res: {} })
+  assert.deepEqual(props, { items, nextCursor: 5, error: null })
+
+  fetchNews = () => assert.fail("An invalid cursor must not fetch news")
+  const res = {}
+  const invalid = await getServerSideProps({ query: { cursor: "invalid" }, res })
+  assert.equal(res.statusCode, 400)
+  assert.equal(invalid.props.error, "Invalid news page cursor.")
+})
+
 test("publication landing pages link to static About pages with distinct editorial scopes", () => {
   let seo
   const mocks = {
