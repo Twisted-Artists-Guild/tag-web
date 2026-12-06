@@ -365,7 +365,7 @@ test("the news landing page keeps static content available when its API is unava
   const errors = []
   t.mock.method(console, "error", (...args) => errors.push(args))
   let fetchNews
-  const { default: News, getServerSideProps } = loadJsx("../pages/news/index.js", {
+  const { default: News } = loadJsx("../pages/news/index.js", {
     "next/link": (props) => React.createElement("a", props),
     "@/components/TagSEO": () => null,
     "@/components/page-management-panel": () => null,
@@ -380,7 +380,7 @@ test("the news landing page keeps static content available when its API is unava
   ]) {
     fetchNews = request
     const res = {}
-    const { props } = await getServerSideProps({ query: {}, res })
+    const props = await News.getInitialProps({ query: {}, res })
     assert.equal(res.statusCode, 200)
     assert.deepEqual(props.items, [])
     assert.equal(props.nextCursor, null)
@@ -395,14 +395,47 @@ test("the news landing page keeps static content available when its API is unava
 
   const items = [{ newsStoryID: 5, title: "Community update" }]
   fetchNews = async () => Response.json({ items, nextCursor: 5 })
-  const { props } = await getServerSideProps({ query: {}, res: {} })
+  const props = await News.getInitialProps({ query: {}, res: {} })
   assert.deepEqual(props, { items, nextCursor: 5, error: null })
 
   fetchNews = () => assert.fail("An invalid cursor must not fetch news")
   const res = {}
-  const invalid = await getServerSideProps({ query: { cursor: "invalid" }, res })
+  const invalid = await News.getInitialProps({ query: { cursor: "invalid" }, res })
   assert.equal(res.statusCode, 400)
-  assert.equal(invalid.props.error, "Invalid news page cursor.")
+  assert.equal(invalid.error, "Invalid news page cursor.")
+})
+
+test("news uses the blog loading pattern during browser navigation and preserves pagination", async (t) => {
+  t.mock.method(console, "error", () => {})
+  const items = [{ newsStoryID: 1, title: "Published news", status: "published" }]
+  let requestedPath
+  let response = Response.json({ items, nextCursor: null })
+  const modules = {
+    "next/link": (props) => React.createElement("a", props),
+    "@/components/TagSEO": () => null,
+    "@/components/page-management-panel": () => null,
+    "@/components/cards/card_news": ({ news }) => React.createElement("span", null, news.title),
+    "@/components/cards/card_blog": () => null,
+    "@/libs/serverFetch": async (path) => { requestedPath = path; return response },
+  }
+  const { default: News } = loadJsx("../pages/news/index.js", modules)
+  const { default: Blog } = loadJsx("../pages/blogs/index.js", modules)
+  assert.equal(typeof Blog.getInitialProps, "function")
+  assert.equal(typeof News.getInitialProps, "function")
+
+  const props = await News.getInitialProps({ query: { cursor: "5" } })
+  assert.equal(requestedPath, "/news?pageSize=20&cursor=5")
+  assert.deepEqual(props, { items, nextCursor: null, error: null })
+  assert.match(renderToStaticMarkup(React.createElement(News, props)), /Published news/)
+
+  response = new Response(null, { status: 503 })
+  const unavailable = await News.getInitialProps({ query: {} })
+  assert.match(unavailable.error, /News is temporarily unavailable/)
+
+  requestedPath = null
+  const invalid = await News.getInitialProps({ query: { cursor: ["1", "2"] } })
+  assert.equal(invalid.error, "Invalid news page cursor.")
+  assert.equal(requestedPath, null)
 })
 
 test("publication landing pages link to static About pages with distinct editorial scopes", () => {

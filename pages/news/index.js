@@ -88,11 +88,11 @@ export default function News({ items, nextCursor, error }) {
   )
 }
 
-export async function getServerSideProps({ query, res }) {
+News.getInitialProps = async ({ query, res }) => {
   const cursor = query.cursor
   if (cursor !== undefined && (typeof cursor !== "string" || !/^[1-9]\d*$/.test(cursor) || Number(cursor) > 2147483647)) {
-    res.statusCode = 400
-    return { props: { items: [], nextCursor: null, error: "Invalid news page cursor." } }
+    if (res) res.statusCode = 400
+    return { items: [], nextCursor: null, error: "Invalid news page cursor." }
   }
 
   try {
@@ -102,11 +102,11 @@ export async function getServerSideProps({ query, res }) {
     if (!Array.isArray(data.items) || (data.nextCursor !== null && (!Number.isInteger(data.nextCursor) || data.nextCursor <= 0))) {
       throw new Error("News API returned an invalid listing")
     }
-    return { props: { items: data.items, nextCursor: data.nextCursor, error: null } }
+    return { items: data.items, nextCursor: data.nextCursor, error: null }
   } catch (error) {
     console.error("Failed to load public news stories:", error)
     // Keep the publication introduction available while the news API is offline.
-    res.statusCode = 200
-    return { props: { items: [], nextCursor: null, error: "News is temporarily unavailable. Please try again later." } }
+    if (res) res.statusCode = 200
+    return { items: [], nextCursor: null, error: "News is temporarily unavailable. Please try again later." }
   }
 }
