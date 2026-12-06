@@ -109,10 +109,11 @@ export default function Settings() {
             <h2 className="text-lg font-semibold text-base-content">Privacy & Social Controls</h2>
 
             <div className="form-control">
-              <label className="label">
+              <label className="label" htmlFor="profile-visibility">
                 <span className="label-text">Profile visibility</span>
               </label>
               <select
+                id="profile-visibility"
                 value={settings.profileVisibility}
                 onChange={(event) => updateSetting("profileVisibility", event.target.value)}
                 className="select select-bordered w-full"
@@ -144,10 +145,11 @@ export default function Settings() {
             </label>
 
             <div className="form-control">
-              <label className="label">
+              <label className="label" htmlFor="direct-message-access">
                 <span className="label-text">Direct message access</span>
               </label>
               <select
+                id="direct-message-access"
                 value={settings.allowDirectMessages}
                 onChange={(event) => updateSetting("allowDirectMessages", event.target.value)}
                 className="select select-bordered w-full"
@@ -227,10 +229,11 @@ export default function Settings() {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div className="form-control">
-                <label className="label">
+                <label className="label" htmlFor="payout-currency">
                   <span className="label-text">Payout currency</span>
                 </label>
                 <select
+                  id="payout-currency"
                   value={settings.payoutCurrency}
                   onChange={(event) => updateSetting("payoutCurrency", event.target.value)}
                   className="select select-bordered"
@@ -243,10 +246,11 @@ export default function Settings() {
               </div>
 
               <div className="form-control">
-                <label className="label">
+                <label className="label" htmlFor="tax-region">
                   <span className="label-text">Tax region</span>
                 </label>
                 <select
+                  id="tax-region"
                   value={settings.taxDocumentRegion}
                   onChange={(event) => updateSetting("taxDocumentRegion", event.target.value)}
                   className="select select-bordered"
@@ -259,10 +263,11 @@ export default function Settings() {
               </div>
 
               <div className="form-control">
-                <label className="label">
+                <label className="label" htmlFor="shipping-country">
                   <span className="label-text">Default shipping country</span>
                 </label>
                 <select
+                  id="shipping-country"
                   value={settings.defaultShippingCountry}
                   onChange={(event) => updateSetting("defaultShippingCountry", event.target.value)}
                   className="select select-bordered"

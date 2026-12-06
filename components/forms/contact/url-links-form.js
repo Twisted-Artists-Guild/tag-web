@@ -9,7 +9,7 @@
 
  Open source · low-profit · human-first*/
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 
 const BLOCKED_SOCIAL_DOMAINS = [
   "instagram.com",
@@ -249,18 +249,18 @@ function flattenLabelOptions(groupedOptions = []) {
   return groupedOptions.flatMap((group) => group.labels)
 }
 
-function LabelDropdown({ value, urlValue, groupedOptions, onSelect }) {
+function LabelDropdown({ id, value, urlValue, groupedOptions, onSelect }) {
   const selectedFaviconUrl = getFaviconUrl(urlValue, value)
 
   return (
     <div className="dropdown w-full">
-      <div tabIndex={0} role="button" className="btn btn-outline w-full justify-between">
+      <button id={id} type="button" aria-describedby={`${id}-value`} className="btn btn-outline w-full justify-between">
         <span className="inline-flex items-center gap-2 min-w-0">
           <img src={selectedFaviconUrl} alt="" className="h-5 w-5 rounded-sm" loading="lazy" />
-          <span className="truncate">{value || "Website"}</span>
+          <span id={`${id}-value`} className="truncate">{value || "Website"}</span>
         </span>
-        <span className="text-xs">▾</span>
-      </div>
+        <span className="text-xs" aria-hidden="true">▾</span>
+      </button>
       <ul tabIndex={0} className="dropdown-content menu z-1 mt-1 w-full max-h-64 overflow-auto rounded-box border border-base-300 bg-base-100 p-2 shadow">
         {groupedOptions.map((group) => (
           <Fragment key={group.group}>
@@ -311,6 +311,7 @@ export default function UrlLinksForm({
   scopeLabelMap = {},
   hideDeleteAction = false,
 }) {
+  const formId = useId()
   const resolvedContext = String(context || "artist").trim().toLowerCase() || "artist"
   const resolvedEntityId = Number(entityID || artistID || 0)
   const canChooseScope = availableScopes.length > 1
@@ -679,9 +680,10 @@ export default function UrlLinksForm({
                       </div>
                     ) : null}
 
-                    <label className="form-control">
-                      <span className="label-text mb-1">Service / Label</span>
+                    <div className="form-control">
+                      <label className="label-text mb-1" htmlFor={`${formId}-${entry.id}-service`}>Service / Label</label>
                       <LabelDropdown
+                        id={`${formId}-${entry.id}-service`}
                         value={entry.label}
                         urlValue={entry.urlValue}
                         groupedOptions={groupedLabelOptions}
@@ -690,7 +692,7 @@ export default function UrlLinksForm({
                           updateEntry(entry.id, (old) => ({ ...old, label: nextLabel }))
                         }}
                       />
-                    </label>
+                    </div>
                   </div>
                 </div>
                 <div className="flex items-center gap-3 mt-3">

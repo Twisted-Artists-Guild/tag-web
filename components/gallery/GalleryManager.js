@@ -9,7 +9,7 @@
 
  Open source · low-profit · human-first*/
 
-import { useState, useRef, useEffect, useCallback, useMemo } from "react"
+import { useState, useRef, useEffect, useCallback, useMemo, useId } from "react"
 import Image from "next/image"
 import ContentTags, { WARNING_DEFINITIONS } from "@/components/social/ContentTags"
 import { invalidateEntityLogoCache } from "@/components/cards/useEntityLogo"
@@ -594,6 +594,7 @@ function CreditsAdder({ credits, onChange, artists, users, onSave, saving, roleO
 }
 
 export default function GalleryManager({ entityType, entityId, entityLabel, currentUser, basePrefix, lockedRootPrefix, folderKind = "gallery", title = "Gallery Manager", allowVideo, singleImageMode = false, allowDeleteSingleImage = false, showFolderBrowser = false, onFilesChanged, onSaved, mediaAdapter, onDirtyChange, onBusyChange }) {
+  const metadataId = useId()
   const normalizedFolderKind = String(folderKind || "gallery").trim().toLowerCase()
   const galleryPrefix = basePrefix || getManagedPrefix(entityType, entityId, normalizedFolderKind)
   const startPrefix = lockedRootPrefix || galleryPrefix
@@ -2248,7 +2249,7 @@ export default function GalleryManager({ entityType, entityId, entityLabel, curr
                       onDragEnd={() => (canManageOrder && isContextFolderView && file?.isInGallery !== false ? handleDragEnd() : null)}
                       className={`relative group rounded-md border-2 transition-colors ${canManageOrder && isContextFolderView && file?.isInGallery !== false ? "cursor-grab active:cursor-grabbing" : ""} ${selectedFile?.url === file.url ? "border-primary" : dragOverIndex === index ? "border-secondary border-dashed" : "border-base-300"}`}
                     >
-                      <button type="button" className="w-full aspect-square block" onClick={() => selectImage(file)}>
+                      <button type="button" className="w-full aspect-square block" aria-label={`Preview ${displayFileName(file.name)}`} onClick={() => selectImage(file)}>
                         <div className="relative w-full h-full min-h-20">
                           <Image src={file.thumbnailURL || file.url} alt={displayFileName(file.name)} fill sizes="160px" className="rounded-md object-cover" />
                         </div>
@@ -2366,13 +2367,13 @@ export default function GalleryManager({ entityType, entityId, entityLabel, curr
               selectedFile?.isVideoPreview ? (
                 <div className="rounded-md border border-base-300 bg-base-200 p-3 space-y-3">
                   <div className="font-semibold text-sm">Video Metadata</div>
-                  <input className={defaultFieldClass} placeholder="Title" value={videoMeta.title} onChange={(e) => { setVideoMetaDirty(true); setVideoMeta((m) => ({ ...m, title: e.target.value })) }} />
-                  <input className={defaultFieldClass} placeholder="Byline" value={videoMeta.byline} onChange={(e) => { setVideoMetaDirty(true); setVideoMeta((m) => ({ ...m, byline: e.target.value })) }} />
-                  <textarea className="textarea textarea-bordered w-full" rows={2} placeholder="Description" value={videoMeta.description} onChange={(e) => { setVideoMetaDirty(true); setVideoMeta((m) => ({ ...m, description: e.target.value })) }} />
+                  <input className={defaultFieldClass} placeholder="Title" aria-label="Video title" value={videoMeta.title} onChange={(e) => { setVideoMetaDirty(true); setVideoMeta((m) => ({ ...m, title: e.target.value })) }} />
+                  <input className={defaultFieldClass} placeholder="Byline" aria-label="Video byline" value={videoMeta.byline} onChange={(e) => { setVideoMetaDirty(true); setVideoMeta((m) => ({ ...m, byline: e.target.value })) }} />
+                  <textarea className="textarea textarea-bordered w-full" rows={2} placeholder="Description" aria-label="Video description" value={videoMeta.description} onChange={(e) => { setVideoMetaDirty(true); setVideoMeta((m) => ({ ...m, description: e.target.value })) }} />
 
                   <div className="form-control">
-                    <label className="label pb-0"><span className="label-text text-xs">Submitted by</span></label>
-                    <input className="input input-bordered w-full bg-base-300 cursor-not-allowed" value={currentUserLabel} readOnly tabIndex={-1} />
+                    <label className="label pb-0" htmlFor={`${metadataId}-submitted-by`}><span className="label-text text-xs">Submitted by</span></label>
+                    <input id={`${metadataId}-submitted-by`} className="input input-bordered w-full bg-base-300 cursor-not-allowed" value={currentUserLabel} readOnly tabIndex={-1} />
                   </div>
 
                   <div className="flex justify-end">
@@ -2384,14 +2385,14 @@ export default function GalleryManager({ entityType, entityId, entityLabel, curr
               ) : (
                 <div className="rounded-md border border-base-300 bg-base-200 p-3 space-y-3">
                   <div className="font-semibold text-sm">Image Metadata</div>
-                  <input className={defaultFieldClass} placeholder="Title" value={picMetadata.title} onChange={(e) => { setPicMetaDirty(true); setPicMetadata((m) => ({ ...m, title: e.target.value })) }} />
-                  <input className={defaultFieldClass} placeholder="Alt text" value={picMetadata.altText} onChange={(e) => { setPicMetaDirty(true); setPicMetadata((m) => ({ ...m, altText: e.target.value })) }} />
-                  <input className={defaultFieldClass} placeholder="Byline" value={picMetadata.byline} onChange={(e) => { setPicMetaDirty(true); setPicMetadata((m) => ({ ...m, byline: e.target.value })) }} />
-                  <textarea className="textarea textarea-bordered w-full" rows={2} placeholder="Description" value={picMetadata.description} onChange={(e) => { setPicMetaDirty(true); setPicMetadata((m) => ({ ...m, description: e.target.value })) }} />
+                  <input className={defaultFieldClass} placeholder="Title" aria-label="Image title" value={picMetadata.title} onChange={(e) => { setPicMetaDirty(true); setPicMetadata((m) => ({ ...m, title: e.target.value })) }} />
+                  <input className={defaultFieldClass} placeholder="Alt text" aria-label="Image alt text" value={picMetadata.altText} onChange={(e) => { setPicMetaDirty(true); setPicMetadata((m) => ({ ...m, altText: e.target.value })) }} />
+                  <input className={defaultFieldClass} placeholder="Byline" aria-label="Image byline" value={picMetadata.byline} onChange={(e) => { setPicMetaDirty(true); setPicMetadata((m) => ({ ...m, byline: e.target.value })) }} />
+                  <textarea className="textarea textarea-bordered w-full" rows={2} placeholder="Description" aria-label="Image description" value={picMetadata.description} onChange={(e) => { setPicMetaDirty(true); setPicMetadata((m) => ({ ...m, description: e.target.value })) }} />
 
                   <div className="form-control">
-                    <label className="label pb-0"><span className="label-text text-xs">Uploaded by</span></label>
-                    <input className="input input-bordered w-full bg-base-300 cursor-not-allowed" value={currentUserLabel} readOnly tabIndex={-1} />
+                    <label className="label pb-0" htmlFor={`${metadataId}-uploaded-by`}><span className="label-text text-xs">Uploaded by</span></label>
+                    <input id={`${metadataId}-uploaded-by`} className="input input-bordered w-full bg-base-300 cursor-not-allowed" value={currentUserLabel} readOnly tabIndex={-1} />
                   </div>
 
                   <div className="flex justify-end">

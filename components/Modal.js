@@ -49,10 +49,13 @@ const Modal = ({ isModalOpen, setIsModalOpen }) => {
                     I&apos;m a modal
 									</Dialog.Title>
 									<button
+										type="button"
+										aria-label="Close dialog"
 										className="btn btn-square btn-ghost btn-sm"
 										onClick={() => setIsModalOpen(false)}
 									>
 										<svg
+											aria-hidden="true"
 											xmlns="http://www.w3.org/2000/svg"
 											viewBox="0 0 20 20"
 											fill="currentColor"

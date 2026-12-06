@@ -18,16 +18,15 @@ import { useSession } from "next-auth/react" // Using useSession for authenticat
 import LoginProfile from "@/components/Header/LoginProfile"
 import { BROWSE_PANEL_ID, CART_PANEL_ID, useLayout } from "@/components/LayoutProvider"
 import { useCart } from "@/components/cart/CartContext"
-import { Bell, MessageSquare, ChevronUp, ChevronDown, Search, PanelLeft, ShoppingCart } from "lucide-react"
+import { Bell, MessageSquare, ChevronUp, ChevronDown, Search, PanelLeft, ShoppingCart, Settings } from "lucide-react"
 import Image from "next/image"
 import NotificationsDropdown from "@/components/Header/NotificationsDropdown" // Keep as dropdown for now
 import MessagesApplet from "@/components/Header/MessagesApplet" // The new message applet
 import BugReportControl from "@/components/forms/bug-report"
-import PalettePicker from "@/components/Header/PalettePicker"
 import MobileMenu from "@/components/Header/MobileMenu"
 import { buildHeaderNotifications } from "@/components/Header/notification-items"
 import { loadEventNotifications, markAllEventNotificationsRead } from "@/utils/event-notifications"
-import { BLOOMSCROLL_HREF, BLOOMSCROLL_LOGO, NAV_LINKS, TAG_LOGO, getActiveNavHref } from "@/components/Header/nav-links"
+import { BLOOMSCROLL_HREF, BLOOMSCROLL_LOGO, BLOOMSCROLL_SYMBOL, NAV_LINKS, TAG_LOGO, TAG_SYMBOL, getActiveNavHref } from "@/components/Header/nav-links"
 
 export default function Header() {
   const { data: session } = useSession() // Use session for user data
@@ -36,6 +35,10 @@ export default function Header() {
   const router = useRouter()
   const headerRef = useRef(null)
   const menuId = "tag-mobile-menu"
+  const systemsId = "tag-system-controls"
+  const menuButtonRef = useRef(null)
+  const systemsButtonRef = useRef(null)
+  const systemsRef = useRef(null)
   const [isNotificationsDropdownOpen, setIsNotificationsDropdownOpen] = useState(false)
   const [isMessageAppletOpen, setIsMessageAppletOpen] = useState(false)
   const [reactionSummary, setReactionSummary] = useState({ count: 0, latestReaction: null })
@@ -46,8 +49,8 @@ export default function Header() {
   const [includeSelfActions, setIncludeSelfActions] = useState(true)
   const [initialConversationId, setInitialConversationId] = useState(null)
   const [isLoginOpen, setIsLoginOpen] = useState(false)
-  const [isPaletteOpen, setIsPaletteOpen] = useState(false)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const [isSystemsOpen, setIsSystemsOpen] = useState(false)
   const [contextSnapshot, setContextSnapshot] = useState({
     activeContext: null,
     availableContexts: [],
@@ -209,12 +212,12 @@ export default function Header() {
     })
   }, [])
 
-  function closeAllPopups() {
+  function closeAllPopups({ keepSystemsOpen = false } = {}) {
     setIsNotificationsDropdownOpen(false)
     setIsMessageAppletOpen(false)
     setIsLoginOpen(false)
-    setIsPaletteOpen(false)
     setIsMenuOpen(false)
+    if (!keepSystemsOpen) setIsSystemsOpen(false)
   }
 
   function toggleMessageApplet() {
@@ -236,21 +239,9 @@ export default function Header() {
   }
 
   function toggleLogin() {
-    if (!isLoginOpen) closeAllPopups()
+    if (!isLoginOpen) closeAllPopups({ keepSystemsOpen: true })
     setIsLoginOpen((open) => !open)
   }
-
-  const togglePalette = useCallback(() => {
-    setIsPaletteOpen((open) => {
-      if (!open) {
-        setIsNotificationsDropdownOpen(false)
-        setIsMessageAppletOpen(false)
-        setIsLoginOpen(false)
-        setIsMenuOpen(false)
-      }
-      return !open
-    })
-  }, [])
 
   const closeMenu = useCallback(() => setIsMenuOpen(false), [])
 
@@ -258,6 +249,42 @@ export default function Header() {
     if (!isMenuOpen) closeAllPopups()
     setIsMenuOpen((open) => !open)
   }
+
+  function toggleSystems() {
+    const nextOpen = !isSystemsOpen
+    closeAllPopups()
+    setIsSystemsOpen(nextOpen)
+  }
+
+  useEffect(() => {
+    if (!isSystemsOpen) return undefined
+
+    systemsRef.current?.querySelector("button, a[href]")?.focus()
+
+    const closeSystems = () => {
+      setIsSystemsOpen(false)
+      setIsLoginOpen(false)
+    }
+    const handleKeyDown = (event) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return
+      event.preventDefault()
+      closeSystems()
+      systemsButtonRef.current?.focus()
+    }
+    const handlePointerDown = (event) => {
+      if (systemsRef.current?.contains(event.target) || systemsButtonRef.current?.contains(event.target)) return
+      closeSystems()
+    }
+
+    document.addEventListener("keydown", handleKeyDown)
+    document.addEventListener("pointerdown", handlePointerDown)
+    router.events.on("routeChangeStart", closeSystems)
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown)
+      document.removeEventListener("pointerdown", handlePointerDown)
+      router.events.off("routeChangeStart", closeSystems)
+    }
+  }, [isSystemsOpen, router.events])
 
   // The header's bottom edge as --tag-sb-top, for the sidebars and header popups.
   // It changes while scrolling, because the notice bar scrolls away above the sticky header.
@@ -452,13 +479,16 @@ export default function Header() {
           <nav className="tag-header__nav" aria-label="Main">
             <div className="tag-header__brands">
               <Link href="/" className="tag-header__brand" aria-label="Twisted Artists Guild home">
-                <Image src={TAG_LOGO} alt="" width={137} height={34} loading="eager" className="tag-logo" />
+                <Image src={TAG_LOGO} alt="Twisted Artists Guild home" width={137} height={34} loading="eager" className="tag-logo tag-header__wordmark" />
+                <Image src={TAG_SYMBOL} alt="" width={32} height={32} loading="eager" className="tag-logo tag-header__symbol" />
               </Link>
-              <Link href={BLOOMSCROLL_HREF} className="tag-header__brand tag-header__wide-only" aria-label="Bloomscroll, the art feed">
-                <Image src={BLOOMSCROLL_LOGO} alt="" width={183} height={34} className="tag-logo" />
+              <Link href={BLOOMSCROLL_HREF} className="tag-header__brand" aria-label="Bloomscroll, the art feed">
+                <Image src={BLOOMSCROLL_LOGO} alt="Bloomscroll, the art feed" width={183} height={34} className="tag-logo tag-header__wordmark" />
+                <Image src={BLOOMSCROLL_SYMBOL} alt="" width={32} height={32} loading="eager" className="tag-logo tag-header__symbol" />
               </Link>
             </div>
 
+            <div className="tag-header__navigation">
             <ul className="tag-header__links">
               {NAV_LINKS.map((link) => (
                 <li key={link.href}>
@@ -472,27 +502,78 @@ export default function Header() {
                 </li>
               ))}
             </ul>
+              <button
+                ref={menuButtonRef}
+                type="button"
+                className="tag-icon-btn tag-header__narrow-only tag-hamburger"
+                aria-label={isMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+                aria-expanded={isMenuOpen}
+                aria-controls={menuId}
+                onClick={toggleMenu}
+              >
+                <span aria-hidden="true" />
+                <span aria-hidden="true" />
+                <span aria-hidden="true" />
+              </button>
+            </div>
 
             <div className="tag-header__actions">
+              <div id={systemsId} ref={systemsRef} role="group" aria-label="System controls" className={`tag-header__systems${isSystemsOpen ? " is-open" : ""}`}>
               <button
                 type="button"
-                className="tag-icon-btn tag-header__wide-only"
+                className="tag-icon-btn tag-header__system-action"
                 aria-label="Search"
                 onClick={() => {
+                  closeAllPopups()
                   if (!isLeftSidebarVisible) toggleLeftSidebar(true)
                   window.dispatchEvent(new CustomEvent("sidebarSearchFocus"))
                 }}
               >
                 <Search aria-hidden="true" />
+                <span className="tag-header__control-label">Search</span>
               </button>
 
               <span className="tag-header__bug">
-                <BugReportControl />
+                <BugReportControl>
+                  <span className="tag-header__control-label">Report a bug</span>
+                </BugReportControl>
               </span>
 
-              <span className="tag-header__wide-only">
-                <PalettePicker isOpen={isPaletteOpen} onToggle={togglePalette} />
-              </span>
+              <div className="tag-header__account">
+                <span className="tag-header__control-label">Account</span>
+                <LoginProfile
+                  className=""
+                  isOpen={isLoginOpen}
+                  onToggle={toggleLogin}
+                  activeContextId={activeContextId}
+                  onActiveContextChange={setActiveContextId}
+                  onContextSnapshotChange={handleContextSnapshotChange}
+                />
+              </div>
+              <button
+                type="button"
+                className="tag-icon-btn tag-header__narrow-only tag-header__system-action"
+                aria-label="Open browse panel"
+                aria-controls={BROWSE_PANEL_ID}
+                aria-expanded={isLeftSidebarVisible}
+                onClick={() => { closeAllPopups(); toggleLeftSidebar() }}
+              >
+                <PanelLeft aria-hidden="true" />
+                <span className="tag-header__control-label">Browse</span>
+              </button>
+              <button
+                type="button"
+                className="tag-icon-btn tag-header__narrow-only tag-header__system-action"
+                aria-label={cartCount > 0 ? `Open cart, ${cartCount} items` : "Open cart"}
+                aria-controls={CART_PANEL_ID}
+                aria-expanded={isRightSidebarVisible}
+                onClick={() => { closeAllPopups(); toggleRightSidebar() }}
+              >
+                <ShoppingCart aria-hidden="true" />
+                <span className="tag-header__control-label">Cart</span>
+                {cartCount > 0 && <span className="tag-count tag-header__count" aria-hidden="true">{cartCount}</span>}
+              </button>
+              </div>
 
               {/* Notifications & Messages - Only if user logged in */}
               {session?.user && (
@@ -532,56 +613,21 @@ export default function Header() {
                 </>
               )}
 
-              {/* Account. Signed out, Sign In moves into the menu below 1060px */}
-              <div className={`tag-header__account${session?.user ? "" : " tag-header__wide-only"}`}>
-                <LoginProfile
-                  className=""
-                  isOpen={isLoginOpen}
-                  onToggle={toggleLogin}
-                  activeContextId={activeContextId}
-                  onActiveContextChange={setActiveContextId}
-                  onContextSnapshotChange={handleContextSnapshotChange}
-                />
-              </div>
-
-              {/* Below 1060px these open the panels instead of the edge tabs */}
               <button
+                ref={systemsButtonRef}
                 type="button"
                 className="tag-icon-btn tag-header__narrow-only"
-                aria-label="Open browse panel"
-                aria-controls={BROWSE_PANEL_ID}
-                aria-expanded={isLeftSidebarVisible}
-                onClick={() => toggleLeftSidebar()}
+                aria-label={isSystemsOpen ? "Close system controls" : "Open system controls"}
+                aria-expanded={isSystemsOpen}
+                aria-controls={systemsId}
+                onClick={toggleSystems}
               >
-                <PanelLeft aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="tag-icon-btn tag-header__narrow-only"
-                aria-label={cartCount > 0 ? `Open cart, ${cartCount} items` : "Open cart"}
-                aria-controls={CART_PANEL_ID}
-                aria-expanded={isRightSidebarVisible}
-                onClick={() => toggleRightSidebar()}
-              >
-                <ShoppingCart aria-hidden="true" />
-                {cartCount > 0 && <span className="tag-count tag-header__count" aria-hidden="true">{cartCount}</span>}
-              </button>
-              <button
-                type="button"
-                className="tag-icon-btn tag-header__narrow-only tag-hamburger"
-                aria-label={isMenuOpen ? "Close menu" : "Open menu"}
-                aria-expanded={isMenuOpen}
-                aria-controls={menuId}
-                onClick={toggleMenu}
-              >
-                <span aria-hidden="true" />
-                <span aria-hidden="true" />
-                <span aria-hidden="true" />
+                <Settings aria-hidden="true" />
               </button>
             </div>
           </nav>
 
-          <MobileMenu id={menuId} open={isMenuOpen} onClose={closeMenu} isSignedIn={Boolean(session?.user)} activeHref={activeHref} />
+          <MobileMenu id={menuId} open={isMenuOpen} onClose={closeMenu} activeHref={activeHref} triggerRef={menuButtonRef} />
         </div>
 
         {/* Collapse the header */}

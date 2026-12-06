@@ -140,8 +140,8 @@ export default function ReportButton({ targetType, targetId, className = '', var
                                     <h3 className="font-bold text-lg flex items-center gap-2">
                                         <IoFlagOutline className="text-error" /> Report Content
                                     </h3>
-                                    <button type="button" className="btn btn-ghost btn-sm btn-circle" onClick={handleClose}>
-                                        <IoClose className="text-xl" />
+                                    <button type="button" className="btn btn-ghost btn-sm btn-circle" aria-label="Close report form" onClick={handleClose}>
+                                        <IoClose className="text-xl" aria-hidden="true" />
                                     </button>
                                 </div>
 

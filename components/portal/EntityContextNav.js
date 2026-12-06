@@ -154,6 +154,7 @@ export default function EntityContextNav({
     return (
       <div className="w-full max-w-xs">
         <select
+          aria-label="Portal context"
           className="select select-sm select-bordered w-full font-semibold"
           value={activeEntityHref}
           onChange={(event) => {

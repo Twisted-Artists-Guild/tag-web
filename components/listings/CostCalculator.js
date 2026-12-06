@@ -9,7 +9,7 @@
 
  Open source · low-profit · human-first*/
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useId } from 'react';
 import {
     IoAddOutline,
     IoTrashOutline,
@@ -53,6 +53,7 @@ const Section = ({ title, icon: Icon, children, defaultOpen = true, badge }) => 
         <div className="card bg-base-100 shadow-sm border border-base-300">
             <button
                 type="button"
+                aria-expanded={open}
                 className="card-body py-3 px-5 flex flex-row items-center justify-between cursor-pointer hover:bg-base-200 transition-colors rounded-t-2xl"
                 onClick={() => setOpen(!open)}
             >
@@ -89,14 +90,14 @@ const CostLineItemsEditor = ({ category, items, onChange }) => {
 
     return (
         <Section title={meta.label} icon={meta.icon} badge={items.length > 0 ? `$${subtotal.toFixed(2)}` : null}>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" role="region" aria-label={`${meta.label} cost items`} tabIndex={0}>
                 <table className="table table-sm w-full">
                     <thead>
                         <tr>
                             <th className="w-8">#</th>
                             <th>Description</th>
                             <th className="w-32 text-right">Amount ($)</th>
-                            <th className="w-12"></th>
+                            <th className="w-12"><span className="sr-only">Actions</span></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -108,6 +109,7 @@ const CostLineItemsEditor = ({ category, items, onChange }) => {
                                         type="text"
                                         className="input input-bordered input-sm w-full"
                                         placeholder={meta.placeholder}
+                                        aria-label={`${meta.label} item ${idx + 1} description`}
                                         value={item.description}
                                         onChange={(e) => updateRow(idx, 'description', e.target.value)}
                                     />
@@ -120,25 +122,26 @@ const CostLineItemsEditor = ({ category, items, onChange }) => {
                                         className="input input-bordered input-sm w-full text-right font-mono"
                                         placeholder="0.00"
                                         value={item.amount}
+                                        aria-label={`${meta.label} item ${idx + 1} amount ($)`}
                                         onChange={(e) => updateRow(idx, 'amount', e.target.value)}
                                     />
                                 </td>
                                 <td>
-                                    <button type="button" className="btn btn-ghost btn-xs text-error" onClick={() => removeRow(idx)}>
-                                        <IoTrashOutline />
+                                    <button type="button" className="btn btn-ghost btn-xs text-error" aria-label={`Remove ${meta.label} item ${idx + 1}`} onClick={() => removeRow(idx)}>
+                                        <IoTrashOutline aria-hidden="true" />
                                     </button>
                                 </td>
                             </tr>
                         ))}
                         {items.length === 0 && (
                             <tr>
-                                <td colSpan={4} className="text-center text-base-content/40 py-4">No items yet</td>
+                                <td colSpan={4} className="text-center text-base-content/70 py-4">No items yet</td>
                             </tr>
                         )}
                     </tbody>
                 </table>
             </div>
-            <button type="button" className="btn btn-outline btn-primary btn-sm mt-2 gap-1" onClick={addRow}>
+            <button type="button" className="btn btn-outline btn-sm mt-2 gap-1" onClick={addRow}>
                 <IoAddOutline /> Add {meta.label} Item
             </button>
         </Section>
@@ -168,7 +171,7 @@ const LaborEditor = ({ entries, onChange }) => {
             <p className="text-sm text-base-content/60 mb-3">
                 Solo artist? Add a single entry as your base pay. Teams can add multiple workers with different rates.
             </p>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" role="region" aria-label="Labor entries" tabIndex={0}>
                 <table className="table table-sm w-full">
                     <thead>
                         <tr>
@@ -177,7 +180,7 @@ const LaborEditor = ({ entries, onChange }) => {
                             <th className="w-28 text-right">Rate ($/hr)</th>
                             <th className="w-24 text-right">Hours</th>
                             <th className="w-28 text-right">Subtotal</th>
-                            <th className="w-12"></th>
+                            <th className="w-12"><span className="sr-only">Actions</span></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -191,6 +194,7 @@ const LaborEditor = ({ entries, onChange }) => {
                                             className="input input-bordered input-sm w-full"
                                             placeholder="Your name"
                                             value={entry.workerName}
+                                            aria-label={`Labor entry ${idx + 1} worker name`}
                                             onChange={(e) => updateRow(idx, 'workerName', e.target.value)}
                                         />
                                     </td>
@@ -200,6 +204,7 @@ const LaborEditor = ({ entries, onChange }) => {
                                             className="input input-bordered input-sm w-full"
                                             placeholder="e.g. Sculptor"
                                             value={entry.role}
+                                            aria-label={`Labor entry ${idx + 1} role`}
                                             onChange={(e) => updateRow(idx, 'role', e.target.value)}
                                         />
                                     </td>
@@ -211,6 +216,7 @@ const LaborEditor = ({ entries, onChange }) => {
                                             className="input input-bordered input-sm w-full text-right font-mono"
                                             placeholder="0.00"
                                             value={entry.hourlyRate}
+                                            aria-label={`Labor entry ${idx + 1} hourly rate ($/hr)`}
                                             onChange={(e) => updateRow(idx, 'hourlyRate', e.target.value)}
                                         />
                                     </td>
@@ -222,13 +228,14 @@ const LaborEditor = ({ entries, onChange }) => {
                                             className="input input-bordered input-sm w-full text-right font-mono"
                                             placeholder="0"
                                             value={entry.hoursWorked}
+                                            aria-label={`Labor entry ${idx + 1} hours`}
                                             onChange={(e) => updateRow(idx, 'hoursWorked', e.target.value)}
                                         />
                                     </td>
                                     <td className="text-right font-mono font-medium">${lineCost.toFixed(2)}</td>
                                     <td>
-                                        <button type="button" className="btn btn-ghost btn-xs text-error" onClick={() => removeRow(idx)}>
-                                            <IoTrashOutline />
+                                        <button type="button" className="btn btn-ghost btn-xs text-error" aria-label={`Remove labor entry ${idx + 1}`} onClick={() => removeRow(idx)}>
+                                            <IoTrashOutline aria-hidden="true" />
                                         </button>
                                     </td>
                                 </tr>
@@ -236,13 +243,13 @@ const LaborEditor = ({ entries, onChange }) => {
                         })}
                         {entries.length === 0 && (
                             <tr>
-                                <td colSpan={6} className="text-center text-base-content/40 py-4">No labor entries yet</td>
+                                <td colSpan={6} className="text-center text-base-content/70 py-4">No labor entries yet</td>
                             </tr>
                         )}
                     </tbody>
                 </table>
             </div>
-            <button type="button" className="btn btn-outline btn-primary btn-sm mt-2 gap-1" onClick={addRow}>
+            <button type="button" className="btn btn-outline btn-sm mt-2 gap-1" onClick={addRow}>
                 <IoAddOutline /> Add Worker
             </button>
         </Section>
@@ -298,6 +305,7 @@ const BelowASMRPModal = ({ asmrp, finalPrice, onConfirm, onCancel }) => {
 
 // ─── Pricing Summary Card ────────────────────────────────────────────
 const PricingSummary = ({ result, overridePrice, onOverridePriceChange, artistPriceOverride, onToggleOverride }) => {
+    const priceId = useId();
     if (!result) return null;
 
     return (
@@ -360,8 +368,9 @@ const PricingSummary = ({ result, overridePrice, onOverridePriceChange, artistPr
                 </label>
                 {artistPriceOverride && (
                     <div className="form-control mt-2">
-                        <label className="label"><span className="label-text">Your Final Price ($)</span></label>
+                        <label className="label" htmlFor={priceId}><span className="label-text">Your Final Price ($)</span></label>
                         <input
+                            id={priceId}
                             type="number"
                             min="0"
                             step="0.01"
@@ -385,6 +394,7 @@ const PricingSummary = ({ result, overridePrice, onOverridePriceChange, artistPr
 // ─── Main CostCalculator Component ──────────────────────────────────
 // ═════════════════════════════════════════════════════════════════════
 export default function CostCalculator({ listingId, onPriceCalculated, saveMode = "immediate" }) {
+    const formId = useId();
     const baseApiUrl = '/api';
 
     // Cost data state
@@ -614,19 +624,22 @@ export default function CostCalculator({ listingId, onPriceCalculated, saveMode 
             <Section title="Packaging & Shipping" icon={IoCarOutline}>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="form-control">
-                        <label className="label"><span className="label-text">Packaging Cost ($)</span></label>
+                        <label className="label" htmlFor={`${formId}-packaging`}><span className="label-text">Packaging Cost ($)</span></label>
                         <input
+                            id={`${formId}-packaging`}
+                            aria-describedby={`${formId}-packaging-help`}
                             type="number" min="0" step="0.01"
                             className="input input-bordered font-mono"
                             placeholder="0.00"
                             value={packagingCost}
                             onChange={(e) => setPackagingCost(e.target.value)}
                         />
-                        <label className="label"><span className="label-text-alt text-base-content/50">Materials for packing — even for in-person pickup</span></label>
+                        <p className="label" id={`${formId}-packaging-help`}><span className="label-text-alt text-base-content/50">Materials for packing — even for in-person pickup</span></p>
                     </div>
                     <div className="form-control">
-                        <label className="label"><span className="label-text">Shipping Estimate ($)</span></label>
+                        <label className="label" htmlFor={`${formId}-shipping`}><span className="label-text">Shipping Estimate ($)</span></label>
                         <input
+                            id={`${formId}-shipping`}
                             type="number" min="0" step="0.01"
                             className="input input-bordered font-mono"
                             placeholder="0.00"
@@ -635,26 +648,30 @@ export default function CostCalculator({ listingId, onPriceCalculated, saveMode 
                         />
                     </div>
                     <div className="form-control">
-                        <label className="label"><span className="label-text">In-Person Pickup Discount ($)</span></label>
+                        <label className="label" htmlFor={`${formId}-pickup`}><span className="label-text">In-Person Pickup Discount ($)</span></label>
                         <input
+                            id={`${formId}-pickup`}
+                            aria-describedby={`${formId}-pickup-help`}
                             type="number" min="0" step="0.01"
                             className="input input-bordered font-mono"
                             placeholder="0.00"
                             value={inPersonPickupDiscount}
                             onChange={(e) => setInPersonPickupDiscount(e.target.value)}
                         />
-                        <label className="label"><span className="label-text-alt text-base-content/50">Amount refunded when buyer picks up in person</span></label>
+                        <p className="label" id={`${formId}-pickup-help`}><span className="label-text-alt text-base-content/50">Amount refunded when buyer picks up in person</span></p>
                     </div>
                     <div className="form-control">
-                        <label className="label"><span className="label-text">In-Person Vending Cost ($)</span></label>
+                        <label className="label" htmlFor={`${formId}-vending`}><span className="label-text">In-Person Vending Cost ($)</span></label>
                         <input
+                            id={`${formId}-vending`}
+                            aria-describedby={`${formId}-vending-help`}
                             type="number" min="0" step="0.01"
                             className="input input-bordered font-mono"
                             placeholder="0.00"
                             value={inPersonVendingCost}
                             onChange={(e) => setInPersonVendingCost(e.target.value)}
                         />
-                        <label className="label"><span className="label-text-alt text-base-content/50">Booth fee, table fee, travel to vending events</span></label>
+                        <p className="label" id={`${formId}-vending-help`}><span className="label-text-alt text-base-content/50">Booth fee, table fee, travel to vending events</span></p>
                     </div>
                 </div>
             </Section>
@@ -686,8 +703,9 @@ export default function CostCalculator({ listingId, onPriceCalculated, saveMode 
                     {profitMode === 'percent' ? (
                         <>
                             <div className="form-control">
-                                <label className="label"><span className="label-text">Minimum Profit (%)</span></label>
+                                <label className="label" htmlFor={`${formId}-profit-min-percent`}><span className="label-text">Minimum Profit (%)</span></label>
                                 <input
+                                    id={`${formId}-profit-min-percent`}
                                     type="number" min="0" max="999" step="0.5"
                                     className="input input-bordered font-mono"
                                     placeholder="e.g. 20"
@@ -696,8 +714,9 @@ export default function CostCalculator({ listingId, onPriceCalculated, saveMode 
                                 />
                             </div>
                             <div className="form-control">
-                                <label className="label"><span className="label-text">Maximum Profit (%)</span></label>
+                                <label className="label" htmlFor={`${formId}-profit-max-percent`}><span className="label-text">Maximum Profit (%)</span></label>
                                 <input
+                                    id={`${formId}-profit-max-percent`}
                                     type="number" min="0" max="999" step="0.5"
                                     className="input input-bordered font-mono"
                                     placeholder="e.g. 50"
@@ -709,8 +728,9 @@ export default function CostCalculator({ listingId, onPriceCalculated, saveMode 
                     ) : (
                         <>
                             <div className="form-control">
-                                <label className="label"><span className="label-text">Minimum Profit ($)</span></label>
+                                <label className="label" htmlFor={`${formId}-profit-min-amount`}><span className="label-text">Minimum Profit ($)</span></label>
                                 <input
+                                    id={`${formId}-profit-min-amount`}
                                     type="number" min="0" step="0.01"
                                     className="input input-bordered font-mono"
                                     placeholder="0.00"
@@ -719,8 +739,9 @@ export default function CostCalculator({ listingId, onPriceCalculated, saveMode 
                                 />
                             </div>
                             <div className="form-control">
-                                <label className="label"><span className="label-text">Maximum Profit ($)</span></label>
+                                <label className="label" htmlFor={`${formId}-profit-max-amount`}><span className="label-text">Maximum Profit ($)</span></label>
                                 <input
+                                    id={`${formId}-profit-max-amount`}
                                     type="number" min="0" step="0.01"
                                     className="input input-bordered font-mono"
                                     placeholder="0.00"

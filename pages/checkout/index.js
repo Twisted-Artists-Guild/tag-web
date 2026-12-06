@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
 import { useSession } from 'next-auth/react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -10,6 +10,7 @@ import { IoCartOutline } from 'react-icons/io5';
 
 // Reusable Address Form Component
 const AddressForm = ({ type, data, onChange, readOnly = false, isNew = true }) => {
+    const addressId = useId();
     if (!isNew) {
         return (
             <div className="bg-base-200 p-4 rounded-box flex flex-col gap-1">
@@ -25,32 +26,32 @@ const AddressForm = ({ type, data, onChange, readOnly = false, isNew = true }) =
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="form-control w-full col-span-1 md:col-span-2">
-                <label className="label"><span className="label-text">Full Name</span></label>
-                <input type="text" className="input input-bordered w-full" value={data.name || ''} onChange={e => onChange(type, 'name', e.target.value)} disabled={readOnly} placeholder="Jane Doe" required />
+                <label className="label" htmlFor={`${addressId}-name`}><span className="label-text">Full Name</span></label>
+                <input id={`${addressId}-name`} type="text" className="input input-bordered w-full" value={data.name || ''} onChange={e => onChange(type, 'name', e.target.value)} disabled={readOnly} placeholder="Jane Doe" required />
             </div>
             <div className="form-control w-full col-span-1 md:col-span-2">
-                <label className="label"><span className="label-text">Street Address</span></label>
-                <input type="text" className="input input-bordered w-full" value={data.street1 || ''} onChange={e => onChange(type, 'street1', e.target.value)} disabled={readOnly} placeholder="123 Art Street" required />
+                <label className="label" htmlFor={`${addressId}-street1`}><span className="label-text">Street Address</span></label>
+                <input id={`${addressId}-street1`} type="text" className="input input-bordered w-full" value={data.street1 || ''} onChange={e => onChange(type, 'street1', e.target.value)} disabled={readOnly} placeholder="123 Art Street" required />
             </div>
             <div className="form-control w-full col-span-1 md:col-span-2">
-                <label className="label"><span className="label-text">Apt / Suite / Other (Optional)</span></label>
-                <input type="text" className="input input-bordered w-full" value={data.street2 || ''} onChange={e => onChange(type, 'street2', e.target.value)} disabled={readOnly} />
+                <label className="label" htmlFor={`${addressId}-street2`}><span className="label-text">Apt / Suite / Other (Optional)</span></label>
+                <input id={`${addressId}-street2`} type="text" className="input input-bordered w-full" value={data.street2 || ''} onChange={e => onChange(type, 'street2', e.target.value)} disabled={readOnly} />
             </div>
             <div className="form-control w-full">
-                <label className="label"><span className="label-text">City</span></label>
-                <input type="text" className="input input-bordered w-full" value={data.city || ''} onChange={e => onChange(type, 'city', e.target.value)} disabled={readOnly} required />
+                <label className="label" htmlFor={`${addressId}-city`}><span className="label-text">City</span></label>
+                <input id={`${addressId}-city`} type="text" className="input input-bordered w-full" value={data.city || ''} onChange={e => onChange(type, 'city', e.target.value)} disabled={readOnly} required />
             </div>
             <div className="form-control w-full">
-                <label className="label"><span className="label-text">State / Province</span></label>
-                <input type="text" className="input input-bordered w-full" value={data.state || ''} onChange={e => onChange(type, 'state', e.target.value)} disabled={readOnly} required />
+                <label className="label" htmlFor={`${addressId}-state`}><span className="label-text">State / Province</span></label>
+                <input id={`${addressId}-state`} type="text" className="input input-bordered w-full" value={data.state || ''} onChange={e => onChange(type, 'state', e.target.value)} disabled={readOnly} required />
             </div>
             <div className="form-control w-full">
-                <label className="label"><span className="label-text">ZIP / Postal Code</span></label>
-                <input type="text" className="input input-bordered w-full" value={data.zip || ''} onChange={e => onChange(type, 'zip', e.target.value)} disabled={readOnly} required />
+                <label className="label" htmlFor={`${addressId}-zip`}><span className="label-text">ZIP / Postal Code</span></label>
+                <input id={`${addressId}-zip`} type="text" className="input input-bordered w-full" value={data.zip || ''} onChange={e => onChange(type, 'zip', e.target.value)} disabled={readOnly} required />
             </div>
             <div className="form-control w-full">
-                <label className="label"><span className="label-text">Country</span></label>
-                <select className="select select-bordered w-full" value={data.country || 'US'} onChange={e => onChange(type, 'country', e.target.value)} disabled={readOnly}>
+                <label className="label" htmlFor={`${addressId}-country`}><span className="label-text">Country</span></label>
+                <select id={`${addressId}-country`} className="select select-bordered w-full" value={data.country || 'US'} onChange={e => onChange(type, 'country', e.target.value)} disabled={readOnly}>
                     <option value="US">United States</option>
                     <option value="CA">Canada</option>
                     <option value="GB">United Kingdom</option>
@@ -380,9 +381,9 @@ export default function CheckoutPage() {
                                                     <p className="text-xs text-base-content/60">{artist}</p>
                                                     <div className="flex justify-between items-center mt-2">
                                                         <div className="flex items-center bg-base-100 rounded border border-base-300 shadow-sm">
-                                                            <button type="button" onClick={() => updateQuantity(item.listingId, item.quantity - 1)} className="px-2 py-0.5 hover:bg-base-200"><IoRemoveOutline size={14}/></button>
+                                                            <button type="button" aria-label={`Decrease quantity of ${title}`} onClick={() => updateQuantity(item.listingId, item.quantity - 1)} className="px-2 py-0.5 hover:bg-base-200"><IoRemoveOutline size={14} aria-hidden="true"/></button>
                                                             <span className="px-2 text-xs font-semibold select-none">{item.quantity}</span>
-                                                            <button type="button" onClick={() => updateQuantity(item.listingId, item.quantity + 1)} className="px-2 py-0.5 hover:bg-base-200"><IoAddOutline size={14}/></button>
+                                                            <button type="button" aria-label={`Increase quantity of ${title}`} onClick={() => updateQuantity(item.listingId, item.quantity + 1)} className="px-2 py-0.5 hover:bg-base-200"><IoAddOutline size={14} aria-hidden="true"/></button>
                                                         </div>
                                                         <span className="font-mono font-bold text-sm">${(price * item.quantity).toFixed(2)}</span>
                                                     </div>

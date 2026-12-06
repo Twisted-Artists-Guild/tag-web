@@ -80,7 +80,7 @@ export default function BugViewerIndexPage() {
 									<th>Path</th>
 									<th>Reporter</th>
 									<th>Notes</th>
-									<th></th>
+									<th><span className="sr-only">Actions</span></th>
 								</tr>
 							</thead>
 							<tbody>
