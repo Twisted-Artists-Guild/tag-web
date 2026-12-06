@@ -18,7 +18,7 @@ The website side of the venue feature (feature #267). The API side, with every e
 | `/events/calendar` | Anyone | Month calendar of events (`?month=YYYY-MM`) |
 | `/artists/<slug>` | Anyone | Also shows the artist's upcoming events |
 | `/events/<path>` | Anyone | A public event: details, its ticket types, and (when signed in) choosing a date and quantity to add free tickets to the cart (story #424) |
-| `/checkout/tickets` | Signed in | Review the ticket lines in the cart, hold them for 15 minutes (with a countdown) and get them. The server places the order and emails the tickets with their QR codes. Free tickets only for now; paid tickets come with the secure checkout (#440) |
+| `/checkout/tickets` | Signed in | Review the ticket lines in the cart, hold them for 15 minutes (with a countdown) and get them. The server places the order and emails the tickets with their QR codes. Free tickets are taken in one click; paid tickets are paid by card (Stripe) first, and the server verifies the payment before issuing them (story #440) |
 | `/tickets` | Signed in | My tickets: upcoming and past, with each ticket's status, identifier and QR code (story #425) |
 | `/tickets/<id>` | Signed in (the ticket's owner) | One ticket, large, for the door. Event reminders link here |
 | `/notifications` | Signed in | Event notifications (story #427): reminders pinned until the event is over, ticket confirmations, changes and cancellations, with ticket and directions links. The header bell shows the same, with pinned items first |

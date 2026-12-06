@@ -3,7 +3,7 @@ import { formatEventWhen } from './venue-page.js'
 import { formatPrice } from './event-ticket-types.js'
 
 // Buying tickets (story #424): choosing tickets on the public event page, the ticket lines of the cart and checking out.
-// The rules mirror the API's, which are the ones that count. Only free tickets can be bought for now.
+// The rules mirror the API's, which are the ones that count. Free tickets are taken straight away; paid ones are paid for first (story #440).
 
 const text = (value) => String(value ?? '').trim()
 
@@ -14,7 +14,6 @@ export function describeTierForBuyer(type) {
   if (type.remaining <= 0 && type.sold > 0) return { buyable: false, note: 'Sold out' }
   if (type.remaining <= 0) return { buyable: false, note: 'No tickets available' }
   if (!type.onSale) return { buyable: false, note: 'Not on sale right now' }
-  if (type.priceCents > 0) return { buyable: false, note: 'Online sales for paid tickets are coming soon' }
   return { buyable: true, note: `${type.remaining} left` }
 }
 
@@ -153,7 +152,27 @@ export function releaseTicketHold({ fetchFn = fetch } = {}) {
 }
 
 // The signed-in user is taken from the session on the server (no user id is sent). The server places the order, then emails the
-// tickets with their QR codes; the answer says whether the email went out.
-export function placeTicketOrder({ fetchFn = fetch } = {}) {
-  return send({ path: '/api/ticket-orders/place', method: 'POST', action: 'get your tickets', fetchFn })
+// tickets with their QR codes; the answer says whether the email went out. A paid order sends the id of the payment that was made.
+export function placeTicketOrder({ paymentIntentId = '', fetchFn = fetch } = {}) {
+  return send({ path: '/api/ticket-orders/place', method: 'POST', payload: paymentIntentId ? { paymentIntentId } : undefined, action: 'get your tickets', fetchFn })
+}
+
+// Whether the cart needs paying for, from the prices in the cart lines. (The server works out the real amount itself.)
+export function cartNeedsPayment(lines) {
+  return ticketCartTotal(lines) > 0
+}
+
+// Starts a payment for the held tickets. The server prices the cart; no amount is sent.
+export async function startTicketPayment({ fetchFn = fetch } = {}) {
+  const result = await send({ path: '/api/cart/tickets/payment', method: 'POST', action: 'start your payment', fetchFn })
+  if (!result.ok) return result
+  const clientSecret = text(result.data?.clientSecret ?? result.data?.ClientSecret)
+  const paymentIntentId = text(result.data?.paymentIntentId ?? result.data?.PaymentIntentId)
+  if (!clientSecret || !isPaymentIntentId(paymentIntentId)) return { ok: false, message: 'Could not start your payment.', data: null }
+  return { ok: true, message: '', data: { clientSecret, paymentIntentId, amountCents: Number(result.data?.amountCents ?? result.data?.AmountCents) || 0 } }
+}
+
+// A Stripe PaymentIntent id looks like pi_ followed by letters, digits and underscores.
+export function isPaymentIntentId(value) {
+  return /^pi_[A-Za-z0-9_]{5,95}$/.test(text(value))
 }

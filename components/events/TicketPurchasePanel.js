@@ -16,7 +16,7 @@ import { useId, useState } from "react"
 import { formatPrice } from "@/utils/event-ticket-types"
 import { addTicketToCart, describeTierForBuyer, maxQuantityFor, validateSelection } from "@/utils/event-tickets"
 
-// Choose tickets for a public event and put them in the cart. Only free tickets can be taken online for now.
+// Choose tickets for a public event and put them in the cart. Free tickets are taken at checkout; paid ones are paid for there.
 export default function TicketPurchasePanel({ types, dates, dated }) {
   const uid = useId()
   const idOf = (name) => `${uid}-${name}`
@@ -77,7 +77,7 @@ export default function TicketPurchasePanel({ types, dates, dated }) {
 
         {!anyBuyable ? <p className="text-sm text-base-content/70">There is nothing to get online right now.</p> : !session?.user ? (
           <p className="text-sm">
-            <Link href={signInHref} className="link link-primary">Sign in</Link> to get free tickets.
+            <Link href={signInHref} className="link link-primary">Sign in</Link> to get tickets.
           </p>
         ) : (
           <form onSubmit={submit} className="space-y-3" noValidate>

@@ -23,6 +23,21 @@ export default function StaffEventReport() {
   }, [url])
 
   const { data } = state
+  const [retrying, setRetrying] = useState(false)
+  const [retryMessage, setRetryMessage] = useState("")
+  const retry = async () => {
+    setRetrying(true)
+    setRetryMessage("")
+    try {
+      const response = await fetch("/api/staff/event-report/retry-ledger", { method: "POST" })
+      const result = response.ok ? await response.json() : null
+      setRetryMessage(result ? `Posted ${result.posted} of ${result.tried}. Reload to see the latest.` : "Could not try again.")
+    } catch {
+      setRetryMessage("Could not try again.")
+    } finally {
+      setRetrying(false)
+    }
+  }
   const set = (key) => (e) => { setState((s) => ({ ...s, loading: true })); setRange((r) => ({ ...r, [key]: e.target.value })) }
   const tiles = data ? [
     ["Tickets issued", data.tickets.issued], ["Free", data.tickets.free], ["Paid", data.tickets.paid], ["Checked in (scans)", data.checkIns],
@@ -44,6 +59,13 @@ export default function StaffEventReport() {
         {!url && <p role="alert" className="text-error">Choose a start before the end, within one year.</p>}
         {state.error && <p role="alert" className="text-error">{state.error}</p>}
         {url && state.loading && <p aria-live="polite">Loading…</p>}
+        {data && data.ledger && data.ledger.failed > 0 && (
+          <div role="alert" className="alert alert-warning flex-wrap">
+            <span>{data.ledger.failed} ticket payment{data.ledger.failed === 1 ? "" : "s"} could not be posted to the ledger.</span>
+            <button type="button" className="btn btn-sm" disabled={retrying} onClick={retry}>Try again</button>
+            {retryMessage && <span aria-live="polite">{retryMessage}</span>}
+          </div>
+        )}
         {data && (
           <>
             <p role="status" className={`alert ${data.reconciliation.balanced ? "alert-success" : "alert-warning"}`}>{reconciliationMessage(data.reconciliation)}</p>
