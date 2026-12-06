@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { NodeSelection } from "@tiptap/pm/state";
 import {
@@ -14,6 +14,39 @@ import {
 import { getFontOptions, getTiptapExtensions } from "@/components/tiptap/tiptap-presets";
 import { toVimeoEmbedUrl } from "@/components/tiptap/tiptap-vimeo";
 import { uploadImageToAzure, deleteImageFromAzure } from "@/libs/media-controller";
+
+export function insertTiptapMedia(editor, { type, src, alt = "" }) {
+  if (!editor || editor.isDestroyed) throw new Error("The editor is not ready.");
+  let url;
+  try {
+    url = new URL(src);
+  } catch {
+    throw new Error("Choose media with a valid HTTPS URL.");
+  }
+  if (url.protocol !== "https:") throw new Error("Choose media with a valid HTTPS URL.");
+  let command = "setImage";
+  let attributes = { src: url.href, alt };
+  if (type === "video") {
+    if (["vimeo.com", "www.vimeo.com", "player.vimeo.com"].includes(url.hostname)) {
+      const embed = toVimeoEmbedUrl(url.href);
+      if (!embed) throw new Error("Choose a valid Vimeo video.");
+      command = "setVimeoVideo";
+      attributes = { src: embed };
+    } else if (["youtube.com", "www.youtube.com", "youtu.be", "www.youtube-nocookie.com"].includes(url.hostname)) {
+      command = "setYoutubeVideo";
+      attributes = { src: url.href };
+    } else {
+      throw new Error("Choose a Vimeo or YouTube video.");
+    }
+  } else if (type !== "image") {
+    throw new Error("Choose a picture or video.");
+  }
+  const chain = editor.chain().focus();
+  if (typeof chain[command] !== "function" || !chain[command](attributes).run()) {
+    throw new Error("Could not insert media. Click into the story and try again.");
+  }
+  return true;
+}
 
 function normalizeUrl(rawUrl) {
   if (!rawUrl) {
@@ -132,6 +165,13 @@ export default function TiptapEditor({
   mediaToolbarSlot,
   onPickImageFromLibrary,
   onGalleryPreviewClick,
+  mediaLibrary,
+  onRefreshMediaLibrary,
+  showImageUpload = false,
+  allowImageUploads = true,
+  enableYoutube = false,
+  deleteImagesOnRemove = true,
+  onBusyChange,
   resizable = false,
   containerStyle,
   ariaLabel = ""
@@ -149,6 +189,11 @@ export default function TiptapEditor({
   const [mediaSelection, setMediaSelection] = useState(null);
   const [mediaOverlay, setMediaOverlay] = useState(null);
   const editorSurfaceRef = useRef(null);
+  const imageUploadRef = useRef(null);
+  const [selectedMediaKey, setSelectedMediaKey] = useState("");
+  const [libraryResult, setLibraryResult] = useState(null);
+  const library = useMemo(() => libraryResult && libraryResult.source === mediaLibrary ? libraryResult.items : mediaLibrary || [], [libraryResult, mediaLibrary]);
+  useEffect(() => { onBusyChange?.("body", isUploading || isSelectingImage) }, [isSelectingImage, isUploading, onBusyChange]);
   const fontOptions = getFontOptions({ preset, fontScope, allowedFonts });
   const editorClassName = ["prose", "max-w-none", "p-3", "focus:outline-none", className]
     .filter(Boolean)
@@ -170,12 +215,19 @@ export default function TiptapEditor({
         ...(ariaLabel ? { "aria-label": ariaLabel, role: "textbox", "aria-multiline": "true" } : {}),
       },
         handleDrop: (view, event, slice, moved) => {
+            if (readOnly || !["medium", "full"].includes(preset)) return false;
             if (!moved && event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0]) {
                 const file = event.dataTransfer.files[0];
 
                 if (file.type.startsWith("image/")) {
+                    if (!allowImageUploads) {
+                        setActionError("Image uploads are disabled here. Create the draft before uploading pictures.");
+                        return true;
+                    }
+                    setActionError("");
                     setIsUploading(true);
                     uploadImageToAzure(file, uploadContext).then((response) => {
+                        if (view.isDestroyed) return;
                         const imageUrl = typeof response === 'string' ? response : response.url;
                         if (imageUrl) {
                             console.log("Attempting to insert node with URL:", imageUrl);
@@ -188,7 +240,10 @@ export default function TiptapEditor({
                             view.focus();
                         }
                     })
-                    .catch(err => console.error("Drop upload failed", err))
+                    .catch(err => {
+                      console.error("Drop upload failed", err);
+                      setActionError(err.message || "Unable to upload this picture.");
+                    })
                     .finally(() => setIsUploading(false));
                     return true; // Handled
                 }
@@ -197,15 +252,22 @@ export default function TiptapEditor({
         },
         // Manual Paste Handler
         handlePaste: (view, event) => {
+            if (readOnly || !["medium", "full"].includes(preset)) return false;
             const items = Array.from(event.clipboardData?.items || []);
             const imageItem = items.find(item => item.type.startsWith("image/"));
 
             if (imageItem) {
+                if (!allowImageUploads) {
+                    setActionError("Image uploads are disabled here. Create the draft before uploading pictures.");
+                    return true;
+                }
+                setActionError("");
                 setIsUploading(true);
                 const file = imageItem.getAsFile();
 
                 // Use the same context and response handling as handleDrop
                 uploadImageToAzure(file, uploadContext).then((response) => {
+                    if (view.isDestroyed) return;
                     // Fix: Extract URL regardless of whether response is a string or {url: "..."}
                     const imageUrl = typeof response === 'string' ? response : response.url;
 
@@ -221,7 +283,10 @@ export default function TiptapEditor({
                         view.focus();
                     }
                 })
-                .catch(err => console.error("Paste upload failed", err))
+                .catch(err => {
+                  console.error("Paste upload failed", err);
+                  setActionError(err.message || "Unable to upload this picture.");
+                })
                 .finally(() => setIsUploading(false));
 
                 return true; // Handled
@@ -314,7 +379,7 @@ export default function TiptapEditor({
         const nodeFromTrackedPos = targetPos !== null ? editor.state.doc.nodeAt(targetPos) : null;
         const trackedNode = nodeFromTrackedPos || editor.state.selection.node;
 
-        if (trackedNode && trackedNode.type.name === 'image') {
+        if (trackedNode && trackedNode.type.name === 'image' && deleteImagesOnRemove) {
             const imageUrl = trackedNode.attrs.src;
 
             setIsUploading(true);
@@ -347,7 +412,7 @@ export default function TiptapEditor({
           }
           setMediaSelection(null);
         }
-    }, [editor, isMediaNodeName, mediaSelection]);
+    }, [deleteImagesOnRemove, editor, isMediaNodeName, mediaSelection]);
 
   const applyMediaResizeStep = useCallback(
     (direction) => {
@@ -600,6 +665,45 @@ export default function TiptapEditor({
     }
   }, [insertImageFromUrl, isSelectingImage, onPickImageFromLibrary, resetActionUi]);
 
+  const uploadInlineImage = useCallback(async (file) => {
+    if (!file || readOnly || !allowImageUploads) return;
+    setIsUploading(true);
+    setActionError("");
+    try {
+      const response = await uploadImageToAzure(file, uploadContext);
+      insertTiptapMedia(editor, { type: "image", src: typeof response === "string" ? response : response.url, alt: file.name });
+    } catch (error) {
+      console.error("Inline image upload failed:", error);
+      setActionError(error.message || "Unable to upload this picture.");
+    } finally {
+      setIsUploading(false);
+    }
+  }, [allowImageUploads, editor, readOnly, uploadContext]);
+
+  const insertLibraryMedia = useCallback(() => {
+    const media = library.find((item) => item.key === selectedMediaKey);
+    try {
+      if (!media) throw new Error("Choose gallery media to insert.");
+      insertTiptapMedia(editor, media);
+      setActionError("");
+    } catch (error) {
+      setActionError(error.message);
+    }
+  }, [editor, library, selectedMediaKey]);
+
+  const refreshMediaLibrary = useCallback(async () => {
+    setIsSelectingImage(true);
+    setActionError("");
+    try {
+      setLibraryResult({ source: mediaLibrary, items: await onRefreshMediaLibrary() });
+    } catch (error) {
+      console.error("Failed to refresh editor media:", error);
+      setActionError(error.message || "Unable to load gallery media.");
+    } finally {
+      setIsSelectingImage(false);
+    }
+  }, [mediaLibrary, onRefreshMediaLibrary]);
+
   const openAction = useCallback(
     (type) => {
       if (!editor) {
@@ -767,6 +871,16 @@ export default function TiptapEditor({
       }
 
       resetActionUi();
+      return;
+    }
+
+    if (activeAction === "youtube") {
+      try {
+        insertTiptapMedia(editor, { type: "video", src: normalizedUrl });
+        resetActionUi();
+      } catch (error) {
+        setActionError(error.message);
+      }
       return;
     }
 
@@ -1113,6 +1227,32 @@ export default function TiptapEditor({
                 </span>
               </ToolbarButton>
               {mediaToolbarSlot}
+              {showImageUpload && allowImageUploads && (
+                <>
+                  <ToolbarButton label="Upload image" disabled={isUploading} onClick={() => imageUploadRef.current?.click()}>
+                    Upload image
+                  </ToolbarButton>
+                  <input ref={imageUploadRef} type="file" accept="image/jpeg,image/png,image/gif,image/webp" className="hidden"
+                    aria-label="Upload an inline story image" onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      uploadInlineImage(file);
+                    }} />
+                </>
+              )}
+              {mediaLibrary && (
+                <div className="flex items-center gap-1">
+                  <select aria-label="Story gallery media" className="select select-bordered select-xs max-w-64"
+                    value={selectedMediaKey} onChange={(event) => setSelectedMediaKey(event.target.value)}>
+                    <option value="">Choose gallery picture or video</option>
+                    {library.map((item) => <option key={item.key} value={item.key} disabled={!item.src}>{item.label}</option>)}
+                  </select>
+                  <ToolbarButton label="Insert gallery media" disabled={!selectedMediaKey || isSelectingImage} onClick={insertLibraryMedia}>
+                    Insert
+                  </ToolbarButton>
+                  {onRefreshMediaLibrary ? <ToolbarButton label="Refresh gallery media" disabled={isSelectingImage} onClick={refreshMediaLibrary}>Refresh</ToolbarButton> : null}
+                </div>
+              )}
               <ToolbarButton label="Vimeo" onClick={() => openAction("vimeo")}>
                 <span className="inline-flex items-center gap-1 text-xs font-semibold">
                   <Video className="h-3.5 w-3.5" />
@@ -1120,6 +1260,7 @@ export default function TiptapEditor({
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </span>
               </ToolbarButton>
+              {enableYoutube ? <ToolbarButton label="YouTube" onClick={() => openAction("youtube")}><Video className="h-3.5 w-3.5" /> YouTube</ToolbarButton> : null}
             </>
           )}
 
@@ -1243,9 +1384,10 @@ export default function TiptapEditor({
           <button type="button" className="btn btn-sm btn-ghost" onClick={resetActionUi}>
             Cancel
           </button>
-          {actionError && <p className="w-full text-xs text-error">{actionError}</p>}
+          {actionError && <p role="alert" className="w-full text-xs text-error">{actionError}</p>}
         </div>
           )}
+        {!activeAction && actionError ? <p role="alert" className="px-3 py-2 text-sm text-error">{actionError}</p> : null}
         {/* LOADING OVERLAY */}
         {isUploading && (
             <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-white/60 backdrop-blur-[1px] rounded-lg">

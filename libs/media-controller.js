@@ -24,6 +24,9 @@ export async function uploadImageToAzure(file, context = {}) {
   formData.append("category", category);
   formData.append("entityID", entityID);
   formData.append("postfix", postfix);
+  for (const field of ["container", "startPrefix", "targetPrefix"]) {
+    if (context[field]) formData.append(field, context[field]);
+  }
 
   try {
     // 2. Post to your Next.js API route (Milestone 1)
@@ -39,6 +42,9 @@ export async function uploadImageToAzure(file, context = {}) {
 
     // 3. Return the permanent Azure URL from the response
     const data = await response.json();
+    if (typeof data.url !== "string" || !data.url.trim()) {
+      throw new Error("Upload did not return an image URL.");
+    }
     return data.url; 
   } catch (error) {
     console.error("Azure Upload Error:", error);

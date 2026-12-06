@@ -382,6 +382,17 @@ export default function JoinIndexPage({ artistProgressRows = [], sessionUserId =
           </div>
         ) : null}
 
+        {showOtherRegistrationsView ? (
+          <div className="card bg-base-100 shadow border border-base-300">
+            <div className="card-body gap-3">
+              <h2 className="card-title">News Author Application</h2>
+              <p>Apply to write news as yourself or a linked artist. Editors review applications and submitted stories.</p>
+              <Link href="/join/news" className="btn btn-sm btn-primary self-start">Apply or check your application</Link>
+              <Link href="/portal/news" className="link">Open news editorial hub</Link>
+            </div>
+          </div>
+        ) : null}
+
         {showOtherRegistrationsView && inProgressArtists.length > 0 && (
           <div className="card bg-base-100 shadow border border-base-300">
             <div className="card-body gap-3">

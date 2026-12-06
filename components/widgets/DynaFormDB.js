@@ -430,6 +430,7 @@ export default function DynaForm(props) {
       // 2. Use CSRF protection (handled by framework)
       // 3. Sanitize inputs after validation
       
+      const payload = props.prepareSubmission ? props.prepareSubmission(submissionData) : submissionData;
       const response = await fetch(endpoint, {
         method: requestMethod,
         headers: {
@@ -440,13 +441,13 @@ export default function DynaForm(props) {
           ...(session?.accessToken && { "Authorization": `Bearer ${session.accessToken}` }),
         },
         credentials: "include", // Include cookies for auth sessions
-        body: JSON.stringify(submissionData),
+        body: JSON.stringify(payload),
       });
       
       const responseData = await response.json().catch(() => ({}));
       
       if (!response.ok) {
-        const errorMsg = responseData?.message || responseData?.error || responseData?.errors || JSON.stringify(responseData) || `Server responded with ${response.status}`;
+        const errorMsg = responseData?.title || responseData?.message || responseData?.error || responseData?.errors || JSON.stringify(responseData) || `Server responded with ${response.status}`;
         throw new Error(errorMsg);
       }
       
@@ -883,6 +884,8 @@ export default function DynaForm(props) {
             {orderedFields.map((field, index) => renderField(field, index))}
           </div>
         )}
+
+        {props.renderBeforeSubmit?.(formValues, isSubmitting)}
 
         {/* Submit button and error message placement */}
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">

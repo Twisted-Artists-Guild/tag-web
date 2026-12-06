@@ -13,6 +13,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import longDateOptions from '@/utils/longdateoptions';
 import useEntityLogo from '@/components/cards/useEntityLogo';
+import NewsCard from '@/components/cards/card_news';
+import BlogCard from '@/components/cards/card_blog';
 
 const DEFAULT_PREVIEW_IMAGE = '/blank_image.png';
 
@@ -47,6 +49,25 @@ export default function SharedPreview({ preview }) {
     const logoImage = item.logoPic?.url || item.logoPic?.URL || item.logoPic?.normalizedURL || item.logoPic?.NormalizedURL || item.logo?.url || item.logo?.URL || item.logoUrl || item.logoURL || nestedEntity.logoPic?.url || nestedEntity.logoPic?.URL || nestedEntity.logoPic?.normalizedURL || nestedEntity.logoPic?.NormalizedURL || nestedEntity.logo?.url || nestedEntity.logo?.URL || '';
     const brandLogo = useEntityLogo({ logoImage, entityType: logoEntityType, entityId: logoEntityId });
     if (!preview) return null;
+    if (['news', 'blog'].includes(normalizedType)) {
+        if (item.unavailable) return <p role="status" className="p-4 text-base-content/70">{item.title}</p>;
+        return (
+            <div className="space-y-3 p-4">
+                {normalizedType === 'news'
+                    ? <NewsCard news={item.news} size="sm" showIdentityGlow={false} />
+                    : <BlogCard blog={item.blog} size="sm" showIdentityGlow={false} showImpressions={false} showComments={false} showReport={false} />}
+                {item.images?.length ? (
+                    <div className="grid grid-cols-2 gap-2" aria-label="Article gallery pictures">
+                        {item.images.map((image) => (
+                            <div key={image.url} className="relative aspect-video overflow-hidden rounded-box">
+                                <Image src={image.url} alt={image.alt || 'Article gallery picture'} fill className="object-cover" />
+                            </div>
+                        ))}
+                    </div>
+                ) : null}
+            </div>
+        );
+    }
 
     const href = item.path || item.href || '#';
     const typeLabel = String(item.type || 'Post').trim() || 'Post';
