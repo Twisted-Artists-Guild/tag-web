@@ -17,6 +17,7 @@ import { buildTicketEmail } from "@/libs/ticket-email"
 import { fetchEventImage, renderTicketQr } from "@/libs/ticket-qr"
 import { authOptions } from "@/pages/api/auth/[...nextauth]"
 import { normalizeMyTicket, normalizeMyTickets } from "@/utils/my-tickets"
+import { isPaymentIntentId } from "@/utils/event-tickets"
 import { ticketFileName } from "@/utils/ticket-qr"
 import { getSessionTokenFromRequest } from "@/utils/venue-form"
 
@@ -65,12 +66,16 @@ export default async function handler(req, res) {
   const token = getSessionTokenFromRequest(req)
   if (!session?.user || !token) return res.status(401).json({ message: "Sign in to get tickets." })
 
+  let requestBody = {}
+  try { requestBody = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {} } catch { /* treated as no payment */ }
+  const paymentIntentId = isPaymentIntentId(requestBody?.paymentIntentId) ? String(requestBody.paymentIntentId).trim() : ""
+
   let placed
   try {
     placed = await serverFetch("/order/place-order", {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ paymentIntentId: "" }),
+      body: JSON.stringify({ paymentIntentId }),
     })
   } catch {
     return res.status(502).json({ message: "Could not get your tickets. Try again." })
