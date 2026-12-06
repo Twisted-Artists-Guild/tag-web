@@ -105,7 +105,8 @@ export async function getServerSideProps({ query, res }) {
     return { props: { items: data.items, nextCursor: data.nextCursor, error: null } }
   } catch (error) {
     console.error("Failed to load public news stories:", error)
-    res.statusCode = 503
+    // Keep the publication introduction available while the news API is offline.
+    res.statusCode = 200
     return { props: { items: [], nextCursor: null, error: "News is temporarily unavailable. Please try again later." } }
   }
 }
