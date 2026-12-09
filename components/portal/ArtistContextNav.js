@@ -75,6 +75,13 @@ export default function ArtistContextNav() {
         purpose: "Create and manage art listings inside this artist workspace.",
         disabled: !slug,
       },
+      {
+        key: "artist-events",
+        label: "Events",
+        href: slug ? `/portal/artist/${slug}/events` : "",
+        purpose: "Create and manage events you host, with tickets, schedule and check-in.",
+        disabled: !slug,
+      },
     ]
   }, [selectedSlug])
 
