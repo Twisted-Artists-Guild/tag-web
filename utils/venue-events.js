@@ -75,6 +75,7 @@ export function normalizeEvent(raw) {
     pointOfContact: text(read('pointOfContact', 'PointOfContact')),
     descriptionHtml: String(read('descriptionRichtext', 'DescriptionRichtext', 'description', 'Description') ?? ''),
     venueId: Number(read('venueID', 'VenueID')) || null,
+    venueName: text(raw?.venue?.name ?? raw?.Venue?.Name ?? raw?.venue?.Name ?? raw?.Venue?.name),
     artistId: Number(read('artistID', 'ArtistID')) || null,
     artistName: text(raw?.artist?.title ?? raw?.Artist?.Title ?? raw?.artist?.Title ?? raw?.Artist?.title),
     canManage: read('canManage', 'CanManage') === true,
@@ -296,6 +297,17 @@ async function send({ path, method, payload, action, fetchFn }) {
 
 export function createVenueEvent({ venueId, form, fetchFn = fetch }) {
   return send({ path: `/api/event/venue/${Number(venueId)}`, method: 'POST', payload: buildEventPayload(form), action: 'create the event', fetchFn })
+}
+
+// An event owned by an artist and held at a venue the artist chose. The venue travels with the details.
+export function createArtistEvent({ artistId, venueId, form, fetchFn = fetch }) {
+  return send({
+    path: `/api/event/artist/${Number(artistId)}`,
+    method: 'POST',
+    payload: { ...buildEventPayload(form), venueID: Number(venueId) },
+    action: 'create the event',
+    fetchFn,
+  })
 }
 
 export function updateVenueEvent({ eventId, form, fetchFn = fetch }) {

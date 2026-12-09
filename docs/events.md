@@ -36,6 +36,7 @@ described in [venues.md](./venues.md). This page covers what the website does an
 | `/tickets`, `/tickets/<id>` | Signed in. My tickets and one large ticket for the door |
 | `/notifications` (and the header bell) | Signed in. Event notifications |
 | `/portal/venue/<slug>` and `.../events/new`, `.../events/<id>` | Venue owners, staff. Manage events; panels for Tickets, Schedule, Hosts and roles, Attendance and sales |
+| `/portal/artist/<slug>/events`, `.../events/new`, `.../events/<id>` | The artist's users, staff (#479). Create events the artist hosts at any public venue (a venue picker on a new event), then the same form and panels as venue events. Linked from the artist portal nav as "Events" |
 | `/check-in/<eventId>` | Check-in role and above. The scanner |
 | `/portal/staff/events` | Staff only. The platform event report |
 
@@ -75,6 +76,12 @@ You need: a **staff** account, a **normal** account (the buyer), a venue you own
 3. Open the event. Under **Schedule** add a weekly rule. Check the generated dates; cancel one date and see it marked cancelled.
 4. Under **Tickets** add "General" (free, quantity 20) and "VIP" (for example $25, quantity 5, limit 4 per order). Try a quantity above capacity: it is refused.
 5. Under **Hosts and roles** add the buyer's colleague (or any user) as **Check-in**.
+
+### 1b. Create and publish as an artist
+1. Sign in as a user who manages an artist (locally user 2 for Art by Em, or user 3 for Queen City Cirque). Open the artist portal, then **Events** in the nav (`/portal/artist/<slug>/events`).
+2. **Create event**. Search for a venue by name and choose one (a public venue only). Fill in the details, Save draft, then Publish once the form lists nothing missing.
+3. The same Tickets, Schedule, Hosts and Attendance panels appear. The event shows on `/artists/<slug>`, the venue page and `/events` once published.
+4. A user who does not manage the artist gets a 404 on those pages. The venue's owners can see the event on their venue page but cannot edit it.
 
 ### 2. Roles
 1. Sign in as the Check-in user: they can open `/check-in/<eventId>` but cannot edit the event or see the analytics panel (they see "Only event admins can see the numbers.").
@@ -137,5 +144,5 @@ Run against the local API (`http://localhost:5000`). Expected results:
 ## Known gaps
 
 Reminder emails (reminders are in-app only), event pictures on the discovery cards, a sales trendline chart, verifying merchandise payments,
-posting refunds to the ledger, and automatic refunds when a whole event is cancelled. The old `/events/create` and `/events/update` pages are
-legacy and not part of this feature.
+posting refunds to the ledger, and automatic refunds when a whole event is cancelled. The old generic `/events/create` and `/events/update` pages are
+legacy and not part of this feature; artists create events from their portal (#479).
