@@ -13,6 +13,7 @@ import Link from "next/link"
 import { useRouter } from "next/router"
 import { useId, useState } from "react"
 import TiptapEditor from "@/components/tiptap/tiptap-editor"
+import VenuePicker from "@/components/venues/VenuePicker"
 import {
   DEFAULT_CHECK_IN_WINDOW_MINUTES,
   MAX_CHECK_IN_WINDOW_MINUTES,
@@ -20,6 +21,7 @@ import {
   MAX_TITLE_LENGTH,
   TIME_ZONES,
   changeEventStatus,
+  createArtistEvent,
   createVenueEvent,
   deleteVenueEvent,
   describeEventStatus,
@@ -47,15 +49,19 @@ function Field({ id, label, hint, error, children }) {
   )
 }
 
-// Creates a venue-hosted event, or edits one. A new event is a draft; the Publish button saves it and makes it public, once
-// it has the minimum information, which the form lists so the owner knows what to add.
-export default function VenueEventForm({ venue, event, notice }) {
+// Creates an event hosted by a venue, or by an artist at a venue the artist picks, or edits one. A new event is a draft; the
+// Publish button saves it and makes it public, once it has the minimum information, which the form lists so the owner knows
+// what to add. Pass `venue` for a venue-hosted event, or `artist` for an artist's event (the venue is chosen on a new one).
+export default function VenueEventForm({ venue, artist, event, notice }) {
   const router = useRouter()
   const uid = useId()
   const idOf = (name) => `${uid}-${name}`
-  const workspaceHref = `/portal/venue/${venue.slug}`
+  const workspaceHref = artist ? `/portal/artist/${artist.slug}` : `/portal/venue/${venue.slug}`
+  const listHref = artist ? `${workspaceHref}/events` : workspaceHref
+  const ownerName = artist ? artist.name : venue.name
 
   const [current, setCurrent] = useState(event)
+  const [venueChoice, setVenueChoice] = useState(() => (event?.venueId ? { id: event.venueId, name: event.venueName || "" } : null))
   const [form, setForm] = useState(() => (event ? eventToForm(event) : emptyEventForm()))
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
@@ -94,9 +100,18 @@ export default function VenueEventForm({ venue, event, notice }) {
       }
     }
 
+    if (artist && !current && !venueChoice) {
+      setErrors({ ...found, venue: "Choose the venue where the event takes place." })
+      setResult({ tone: "error", text: "Fix the highlighted fields and try again.", problems: [] })
+      return
+    }
+
     setBusy(true)
     setResult({ tone: "", text: "", problems: [] })
-    const saved = current ? await updateVenueEvent({ eventId: current.id, form }) : await createVenueEvent({ venueId: venue.id, form })
+    const created = artist
+      ? () => createArtistEvent({ artistId: artist.id, venueId: venueChoice.id, form })
+      : () => createVenueEvent({ venueId: venue.id, form })
+    const saved = current ? await updateVenueEvent({ eventId: current.id, form }) : await created()
     if (!saved.ok) {
       setBusy(false)
       fail(saved)
@@ -140,7 +155,7 @@ export default function VenueEventForm({ venue, event, notice }) {
     }
 
     if (action === "delete") {
-      await router.push(workspaceHref)
+      await router.push(listHref)
       return
     }
 
@@ -157,16 +172,26 @@ export default function VenueEventForm({ venue, event, notice }) {
       <div className="card-body gap-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <p className="text-xs uppercase tracking-widest text-base-content/50">{venue.name || "Venue"}</p>
+            <p className="text-xs uppercase tracking-widest text-base-content/50">{ownerName || (artist ? "Artist" : "Venue")}</p>
             <h1 id={idOf("heading")} className="text-2xl font-bold">{current ? "Edit event" : "Create event"}</h1>
           </div>
           {current ? <span className={`badge ${info.tone}`} title={info.hint}>{info.label}</span> : <span className="badge badge-ghost">New draft</span>}
         </div>
 
-        {current ? <p className="text-sm text-base-content/70">{info.hint}</p> : <p className="text-sm text-base-content/70">Your venue hosts this event. It stays a private draft until you publish it.</p>}
+        {current ? <p className="text-sm text-base-content/70">{info.hint}</p> : <p className="text-sm text-base-content/70">{artist ? "You host this event at a venue you choose. It stays a private draft until you publish it." : "Your venue hosts this event. It stays a private draft until you publish it."}</p>}
         {!editable ? <div role="status" className="alert alert-info"><span>This event can no longer be changed here. Contact staff if something needs fixing.</span></div> : null}
 
         <fieldset className="space-y-4 min-w-0" disabled={!editable || busy}>
+          {artist ? (
+            <div className="form-control w-full">
+              <span className="label-text font-medium mb-1">Venue</span>
+              {current ? (
+                <p className="rounded-box border border-base-300 p-3 text-sm">{venueChoice?.name || "The venue"} <span className="text-base-content/60">(the venue can&apos;t be changed after the event is created)</span></p>
+              ) : (
+                <VenuePicker value={venueChoice} onChange={(choice) => { setVenueChoice(choice); setErrors((previous) => ({ ...previous, venue: undefined })) }} error={errors.venue} />
+              )}
+            </div>
+          ) : null}
           <Field id={idOf("title")} label="Title" error={errors.title}>
             <input
               id={idOf("title")}
@@ -288,7 +313,7 @@ export default function VenueEventForm({ venue, event, notice }) {
         ) : null}
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Link href={workspaceHref} className="btn btn-sm btn-ghost">Back to events</Link>
+          <Link href={listHref} className="btn btn-sm btn-ghost">Back to events</Link>
           <div className="flex flex-wrap items-center gap-2">
             {busy ? <span className="loading loading-spinner loading-sm" aria-label="Working" /> : null}
             {current && editable && status === "Draft" ? <button type="button" className="btn btn-sm btn-ghost text-error" disabled={busy} onClick={() => setConfirm("delete")}>Delete draft</button> : null}
