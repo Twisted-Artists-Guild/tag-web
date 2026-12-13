@@ -85,6 +85,13 @@ export default function Portal_Artist({ canViewBoardPortal }) {
 				"Coordinate venue information, schedules, and participation-related actions.",
 			badge: "Events",
 		},
+		{
+			href: "/portal/business/",
+			title: "Business Portal",
+			description:
+				"Manage the businesses that operate your artists and venues, including structure and tax details.",
+			badge: "Business",
+		},
 	];
 
 	return (

@@ -1,0 +1,49 @@
+# Businesses
+
+A business is the legal or financial organization behind artists and venues (GitHub issue #250). This page covers what the website does;
+API details live in the `tag-api` repo: `docs/business-entities-api.md`.
+
+## What it does (stories #483, #484)
+
+| Page | What people can do |
+| --- | --- |
+| `/portal/business` | See the businesses they created, with structure and masked tax identifiers. Linked from the portal home. |
+| `/portal/business/new` | Create a business: names, country, state or province, structure, registration number, formation date, status, tax classification and tax identifiers. |
+| `/portal/business/<id>` | Edit a business. Only its creator and TAG staff can open it; anyone else gets a 404. |
+
+The country decides which structures and tax identifier types are offered. They come from `GET /api/Business/profiles`, so a new country
+needs database rows only. Changing the country clears the structure and tax identifiers.
+
+Saved tax identifiers are never sent back to the browser, only their last four characters. On edit, leave a value blank to keep it.
+
+Owners, employees and roles are managed on the edit page (#485); the artist and venue links arrive in #486.
+
+## People (#485)
+
+On `/portal/business/<id>` a People section lists everyone connected to the business. Each person is a TAG member (added by user id) or
+an external contact (name, email, phone).
+
+- **Roles:** checkboxes (Administrator, Manager, Authorized representative, Officer, Director, Contractor, Employee, Booking manager,
+  Venue manager, Financial manager, Other). Only members can be administrators. Administrators can open and edit the business.
+- **Ownership:** role, optional percentage, effective date, optional end date. The form warns when active percentages would pass 100.
+- **Employment:** status, job title, hire date, optional end date.
+
+Being an owner or employee gives no access by itself. Ownerships and employments are added and removed; to change one, remove it and add
+it again (the API also supports editing).
+
+## Code
+
+- `utils/business-form.js` (tests in `utils/business-form.test.js`): form defaults, validation and request building.
+- `utils/business-people.js` (tests in `utils/business-people.test.js`): people, ownership, employment and role helpers.
+- `components/portal/BusinessForm.js`: the shared create and edit form. `components/portal/BusinessPeoplePanel.js`: the People section.
+- `pages/portal/business/`: list page and the create/edit page.
+
+## How to test
+
+1. Sign in and open `/portal/business`. With no businesses it says so.
+2. Choose Add a business. Leave the legal name empty and save: an error is shown.
+3. Fill in a US LLC with an EIN `12-3456789` and save. You return to the list with a success message and see `EIN •••• 6789`.
+4. Edit it, change the public name and leave the EIN blank. Save: the EIN is still `•••• 6789`.
+5. Enter an invalid EIN such as `123`: the API rejects it with a message.
+6. Switch the country to Canada: structures change and tax identifiers clear. Add a provincial registration without a province: an error.
+7. Sign in as another user and open `/portal/business/<id>`: 404.
