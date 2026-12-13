@@ -17,6 +17,7 @@ import { useEffect, useState } from "react"
 import { authOptions } from "@/pages/api/auth/[...nextauth]"
 import TagSEO from "@/components/TagSEO"
 import ArtistContextNav from "@/components/portal/ArtistContextNav"
+import BusinessLinksPanel from "@/components/portal/BusinessLinksPanel"
 import RegisterSlug from "@/components/forms/onboarding/register-slug"
 import AddressForm from "@/components/forms/contact/address-form"
 import EmailForm from "@/components/forms/contact/email-form"
@@ -413,7 +414,7 @@ export default function PortalArtistEditPage({ artistId, artistData }) {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <label className="form-control w-full">
                     <div className="label">
-                      <span className="label-text">Business Entity Type</span>
+                      <span className="label-text">Business Entity Type (legacy)</span>
                     </div>
                     <select
                       className="select select-bordered w-full"
@@ -468,6 +469,8 @@ export default function PortalArtistEditPage({ artistId, artistData }) {
                 )}
               </div>
 
+              {artistId && <BusinessLinksPanel entityType="artist" entityId={artistId} />}
+
               {profileFormError && (
                 <div className="alert alert-error">
                   <span>{profileFormError}</span>
@@ -505,15 +508,6 @@ export default function PortalArtistEditPage({ artistId, artistData }) {
                       return
                     }
 
-                    if (!businessEntityType) {
-                      setProfileFormError("Business entity type is required.")
-                      return
-                    }
-
-                    if (!incorporationStatus) {
-                      setProfileFormError("Incorporation status is required.")
-                      return
-                    }
 
                     const isIncorporated = incorporationStatus === "true"
                     const parsedYear = incorporatedYear ? Number(incorporatedYear) : null
@@ -536,8 +530,8 @@ export default function PortalArtistEditPage({ artistId, artistData }) {
                           country: country.trim(),
                           stateOrProvince: stateOrProvince.trim(),
                           zipCode: zipCode.trim(),
-                          businessEntityType,
-                          isFormallyIncorporated: isIncorporated,
+                          businessEntityType: businessEntityType || null,
+                          isFormallyIncorporated: incorporationStatus === "" ? null : isIncorporated,
                           incorporatedYear: isIncorporated ? validYear : null,
                         }),
                       })

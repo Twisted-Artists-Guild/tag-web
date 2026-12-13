@@ -31,11 +31,26 @@ an external contact (name, email, phone).
 Being an owner or employee gives no access by itself. Ownerships and employments are added and removed; to change one, remove it and add
 it again (the API also supports editing).
 
+## Artists and venues (#486)
+
+- **Artist:** on `/portal/artist/<slug>/edit`, in the business details step, a Businesses section lists the linked businesses and lets
+  you link one of your own, remove a link, or add a new business.
+- **Venue:** the same Businesses section is on `/portal/venue/<slug>`.
+- **Business:** `/portal/business/<id>` lists the linked artists and venues.
+
+You can only link a business you manage to an artist or venue you manage. Either side can remove a link. One business can operate
+several artists and venues, and an artist or venue can have several businesses.
+
+The old artist fields (Business Entity Type, Formally Incorporated, Year Incorporated) are legacy and now optional; use Businesses
+instead. The API repo documents the backfill script that turns existing values into businesses.
+
 ## Code
 
 - `utils/business-form.js` (tests in `utils/business-form.test.js`): form defaults, validation and request building.
 - `utils/business-people.js` (tests in `utils/business-people.test.js`): people, ownership, employment and role helpers.
+- `utils/business-links.js` (tests in `utils/business-links.test.js`): link lists and URLs.
 - `components/portal/BusinessForm.js`: the shared create and edit form. `components/portal/BusinessPeoplePanel.js`: the People section.
+  `components/portal/BusinessLinksPanel.js`: the Businesses section used on artist and venue pages.
 - `pages/portal/business/`: list page and the create/edit page.
 
 ## How to test
