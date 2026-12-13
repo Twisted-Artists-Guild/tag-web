@@ -1,4 +1,5 @@
 import { getServerSession } from "next-auth/next"
+import Link from "next/link"
 import TagSEO from "@/components/TagSEO"
 import BusinessForm from "@/components/portal/BusinessForm"
 import BusinessPeoplePanel from "@/components/portal/BusinessPeoplePanel"
@@ -7,7 +8,7 @@ import serverFetch from "@/libs/serverFetch"
 import { fetchJsonWithSession } from "@/utils/venue-form"
 
 // Serves both /portal/business/new (business is null) and /portal/business/<id>.
-export default function BusinessEditPage({ business, profiles }) {
+export default function BusinessEditPage({ business, profiles, links }) {
 	const title = business ? "Edit Business" : "Add a Business"
 	const pageMetaData = {
 		title,
@@ -33,6 +34,27 @@ export default function BusinessEditPage({ business, profiles }) {
 				</section>
 				{business && (
 					<section className="card bg-base-100 shadow-lg border border-base-300 mt-6">
+						<div className="card-body gap-2">
+							<h2 className="text-2xl font-bold text-primary">Artists and venues</h2>
+							<p className="text-sm text-base-content/75">
+								Link or unlink from the artist&apos;s or venue&apos;s own portal page, where you can choose among your businesses.
+							</p>
+							{links.artists.length === 0 && links.venues.length === 0 && <p className="text-base-content/70">Nothing linked yet.</p>}
+							<ul className="space-y-1">
+								{links.artists.map((artist) => (
+									<li key={`artist-${artist.artistId}`}>
+										Artist: <Link className="link link-primary" href={`/portal/artist/${artist.path}`}>{artist.title}</Link>
+									</li>
+								))}
+								{links.venues.map((venue) => (
+									<li key={`venue-${venue.venueId}`}>Venue: {venue.name}</li>
+								))}
+							</ul>
+						</div>
+					</section>
+				)}
+				{business && (
+					<section className="card bg-base-100 shadow-lg border border-base-300 mt-6">
 						<div className="card-body">
 							<BusinessPeoplePanel businessId={business.businessEntityID} />
 						</div>
@@ -56,10 +78,13 @@ export async function getServerSideProps(context) {
 
 	const profiles = await fetchJsonWithSession({ req: context.req, path: "/Business/profiles", fetchApi: serverFetch })
 	let business = null
+	let links = { artists: [], venues: [] }
 	if (!isNew) {
 		business = await fetchJsonWithSession({ req: context.req, path: `/Business/${id}`, fetchApi: serverFetch })
 		if (!business) return { notFound: true }
+		const loadedLinks = await fetchJsonWithSession({ req: context.req, path: `/Business/${id}/links`, fetchApi: serverFetch })
+		if (loadedLinks) links = { artists: loadedLinks.artists ?? [], venues: loadedLinks.venues ?? [] }
 	}
 
-	return { props: { business, profiles: Array.isArray(profiles) ? profiles : [] } }
+	return { props: { business, links, profiles: Array.isArray(profiles) ? profiles : [] } }
 }
