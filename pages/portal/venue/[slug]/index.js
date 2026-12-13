@@ -13,6 +13,7 @@ import Link from "next/link"
 import { getServerSession } from "next-auth/next"
 import TagSEO from "@/components/TagSEO"
 import VenueEventsPanel from "@/components/venues/VenueEventsPanel"
+import BusinessLinksPanel from "@/components/portal/BusinessLinksPanel"
 import serverFetch from "@/libs/serverFetch"
 import { authOptions } from "@/pages/api/auth/[...nextauth]"
 import { fetchJsonWithSession } from "@/utils/venue-form"
@@ -50,6 +51,11 @@ export default function VenuePortalSlugIndex({ venue, events }) {
 					</div>
 				</section>
 
+				<section className="card bg-base-100 border border-base-300 shadow">
+					<div className="card-body">
+						<BusinessLinksPanel entityType="venue" entityId={venue.id} />
+					</div>
+				</section>
 				<section className="card bg-base-100 border border-base-300 shadow">
 					<div className="card-body">
 						<VenueEventsPanel venue={venue} initialEvents={events} />
