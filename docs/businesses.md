@@ -16,12 +16,26 @@ needs database rows only. Changing the country clears the structure and tax iden
 
 Saved tax identifiers are never sent back to the browser, only their last four characters. On edit, leave a value blank to keep it.
 
-Owners, employees, roles and the artist and venue links arrive in later stories (#485, #486).
+Owners, employees and roles are managed on the edit page (#485); the artist and venue links arrive in #486.
+
+## People (#485)
+
+On `/portal/business/<id>` a People section lists everyone connected to the business. Each person is a TAG member (added by user id) or
+an external contact (name, email, phone).
+
+- **Roles:** checkboxes (Administrator, Manager, Authorized representative, Officer, Director, Contractor, Employee, Booking manager,
+  Venue manager, Financial manager, Other). Only members can be administrators. Administrators can open and edit the business.
+- **Ownership:** role, optional percentage, effective date, optional end date. The form warns when active percentages would pass 100.
+- **Employment:** status, job title, hire date, optional end date.
+
+Being an owner or employee gives no access by itself. Ownerships and employments are added and removed; to change one, remove it and add
+it again (the API also supports editing).
 
 ## Code
 
 - `utils/business-form.js` (tests in `utils/business-form.test.js`): form defaults, validation and request building.
-- `components/portal/BusinessForm.js`: the shared create and edit form.
+- `utils/business-people.js` (tests in `utils/business-people.test.js`): people, ownership, employment and role helpers.
+- `components/portal/BusinessForm.js`: the shared create and edit form. `components/portal/BusinessPeoplePanel.js`: the People section.
 - `pages/portal/business/`: list page and the create/edit page.
 
 ## How to test

@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth/next"
 import TagSEO from "@/components/TagSEO"
 import BusinessForm from "@/components/portal/BusinessForm"
+import BusinessPeoplePanel from "@/components/portal/BusinessPeoplePanel"
 import { authOptions } from "@/pages/api/auth/[...nextauth]"
 import serverFetch from "@/libs/serverFetch"
 import { fetchJsonWithSession } from "@/utils/venue-form"
@@ -30,6 +31,13 @@ export default function BusinessEditPage({ business, profiles }) {
 						)}
 					</div>
 				</section>
+				{business && (
+					<section className="card bg-base-100 shadow-lg border border-base-300 mt-6">
+						<div className="card-body">
+							<BusinessPeoplePanel businessId={business.businessEntityID} />
+						</div>
+					</section>
+				)}
 			</div>
 		</div>
 	)
