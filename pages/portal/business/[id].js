@@ -6,9 +6,10 @@ import BusinessPeoplePanel from "@/components/portal/BusinessPeoplePanel"
 import { authOptions } from "@/pages/api/auth/[...nextauth]"
 import serverFetch from "@/libs/serverFetch"
 import { fetchJsonWithSession } from "@/utils/venue-form"
+import { ownersFromPeople } from "@/utils/business-form"
 
 // Serves both /portal/business/new (business is null) and /portal/business/<id>.
-export default function BusinessEditPage({ business, profiles, links }) {
+export default function BusinessEditPage({ business, profiles, links, paymentOptions, owners }) {
 	const title = business ? "Edit Business" : "Add a Business"
 	const pageMetaData = {
 		title,
@@ -28,7 +29,7 @@ export default function BusinessEditPage({ business, profiles, links }) {
 						{profiles.length === 0 ? (
 							<div role="alert" className="alert alert-warning">Business profiles could not be loaded. Please try again later.</div>
 						) : (
-							<BusinessForm profiles={profiles} business={business} />
+							<BusinessForm profiles={profiles} business={business} paymentOptions={paymentOptions} owners={owners} />
 						)}
 					</div>
 				</section>
@@ -77,14 +78,23 @@ export async function getServerSideProps(context) {
 	if (!isNew && (!Number.isInteger(id) || id <= 0)) return { notFound: true }
 
 	const profiles = await fetchJsonWithSession({ req: context.req, path: "/Business/profiles", fetchApi: serverFetch })
+	const loadedOptions = await fetchJsonWithSession({ req: context.req, path: "/Business/payment-options", fetchApi: serverFetch })
+	const paymentOptions = {
+		payeeTypes: loadedOptions?.payeeTypes ?? [],
+		paymentMethods: loadedOptions?.paymentMethods ?? [],
+		currencies: loadedOptions?.currencies ?? [],
+	}
 	let business = null
+	let owners = []
 	let links = { artists: [], venues: [] }
 	if (!isNew) {
 		business = await fetchJsonWithSession({ req: context.req, path: `/Business/${id}`, fetchApi: serverFetch })
 		if (!business) return { notFound: true }
 		const loadedLinks = await fetchJsonWithSession({ req: context.req, path: `/Business/${id}/links`, fetchApi: serverFetch })
 		if (loadedLinks) links = { artists: loadedLinks.artists ?? [], venues: loadedLinks.venues ?? [] }
+		const people = await fetchJsonWithSession({ req: context.req, path: `/Business/${id}/people`, fetchApi: serverFetch })
+		owners = ownersFromPeople(people?.people)
 	}
 
-	return { props: { business, links, profiles: Array.isArray(profiles) ? profiles : [] } }
+	return { props: { business, links, owners, paymentOptions, profiles: Array.isArray(profiles) ? profiles : [] } }
 }

@@ -31,6 +31,13 @@ an external contact (name, email, phone).
 Being an owner or employee gives no access by itself. Ownerships and employments are added and removed; to change one, remove it and add
 it again (the API also supports editing).
 
+## Payment information (#493)
+
+The business form has a Payment information section: payee name, recipient type (Individual or Business), preferred payment method,
+preferred settlement currency, and, when editing, the owner who receives payments. All are optional. The owner list contains people
+with at least one ownership; add owners in the People section and reload the page to choose them. Bank account details are not
+collected on the website. The API repo documents the fields and how payroll, payouts and tax reporting can build on them.
+
 ## Artists and venues (#486)
 
 - **Artist:** on `/portal/artist/<slug>/edit`, in the business details step, a Businesses section lists the linked businesses and lets
