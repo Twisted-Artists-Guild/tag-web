@@ -19,6 +19,11 @@ export function emptyBusinessForm(country = 'US') {
     formationDate: '',
     status: 'Active',
     taxIds: [],
+    payeeName: '',
+    payeeType: '',
+    preferredPaymentMethod: '',
+    settlementCurrency: '',
+    paymentRecipientPersonId: '',
   }
 }
 
@@ -39,6 +44,11 @@ export function formFromBusiness(business) {
     registrationNumber: business?.registrationNumber ?? '',
     formationDate: business?.formationDate ?? '',
     status: business?.status ?? 'Active',
+    payeeName: business?.payeeName ?? '',
+    payeeType: business?.payeeType ?? '',
+    preferredPaymentMethod: business?.preferredPaymentMethod ?? '',
+    settlementCurrency: business?.settlementCurrency ?? '',
+    paymentRecipientPersonId: business?.paymentRecipientPersonId == null ? '' : String(business.paymentRecipientPersonId),
     taxIds: (business?.taxIds ?? []).map((taxId) => ({
       typeCode: taxId.typeCode,
       region: taxId.region ?? '',
@@ -65,6 +75,7 @@ export function validateBusinessForm(form, profile) {
   if (legalName.length > NAME_MAX_LENGTH) errors.push(`Legal name must be ${NAME_MAX_LENGTH} characters or fewer.`)
   if (text(form.publicName).length > NAME_MAX_LENGTH) errors.push(`Public name must be ${NAME_MAX_LENGTH} characters or fewer.`)
   if (text(form.dbaName).length > NAME_MAX_LENGTH) errors.push(`DBA name must be ${NAME_MAX_LENGTH} characters or fewer.`)
+  if (text(form.payeeName).length > NAME_MAX_LENGTH) errors.push(`Payee name must be ${NAME_MAX_LENGTH} characters or fewer.`)
   if (!profile) errors.push('Choose a supported country.')
   else if (!profile.structures.some((structure) => structure.code === form.structureCode)) errors.push('Choose a business structure.')
 
@@ -97,12 +108,28 @@ export function buildBusinessRequest(form) {
     registrationNumber: optional(form.registrationNumber),
     formationDate: optional(form.formationDate),
     status: form.status,
+    payeeName: optional(form.payeeName),
+    payeeType: optional(form.payeeType),
+    preferredPaymentMethod: optional(form.preferredPaymentMethod),
+    settlementCurrency: optional(form.settlementCurrency),
+    paymentRecipientPersonId: optional(form.paymentRecipientPersonId) ? Number(form.paymentRecipientPersonId) : null,
     taxIds: form.taxIds.map((taxId) => ({
       typeCode: taxId.typeCode,
       region: optional(taxId.region),
       value: optional(taxId.value),
     })),
   }
+}
+
+const PAYMENT_METHOD_LABELS = { BANK_TRANSFER: 'Bank transfer (ACH/EFT)', CHECK: 'Check', WIRE: 'Wire transfer', PAYPAL: 'PayPal', OTHER: 'Other' }
+
+export const paymentMethodLabel = (code) => PAYMENT_METHOD_LABELS[code] || code
+
+// The people who can be designated to receive payments: those with at least one ownership.
+export function ownersFromPeople(people) {
+  return (Array.isArray(people) ? people : [])
+    .filter((person) => (person.ownerships ?? []).length > 0)
+    .map((person) => ({ personId: person.personId, displayName: person.displayName }))
 }
 
 export function structureLabel(profiles, country, code) {

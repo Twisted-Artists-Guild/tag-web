@@ -8,13 +8,16 @@ import {
   changeCountry,
   formFromBusiness,
   maskTaxId,
+  paymentMethodLabel,
   profileFor,
   validateBusinessForm,
 } from "@/utils/business-form"
 
 const BUSINESS_API = "/api/Business"
 
-export default function BusinessForm({ profiles, business = null }) {
+const NO_PAYMENT_OPTIONS = { payeeTypes: [], paymentMethods: [], currencies: [] }
+
+export default function BusinessForm({ profiles, business = null, paymentOptions = NO_PAYMENT_OPTIONS, owners = [] }) {
   const router = useRouter()
   const [form, setForm] = useState(() => formFromBusiness(business ?? { country: profiles[0]?.country ?? "US" }))
   const [errors, setErrors] = useState([])
@@ -171,6 +174,58 @@ export default function BusinessForm({ profiles, business = null }) {
               <option key={type.code} value={type.code}>{type.label}</option>
             ))}
           </select>
+        )}
+      </fieldset>
+
+      <fieldset className="grid gap-4 md:grid-cols-2">
+        <legend className="text-lg font-semibold mb-2">Payment information</legend>
+        <p className="md:col-span-2 text-sm text-base-content/70">
+          Who gets paid and how. Bank account details are not collected here.
+        </p>
+        <label className="form-control">
+          <span className="label-text font-medium">Payee name</span>
+          <input className="input input-bordered" value={form.payeeName} maxLength={NAME_MAX_LENGTH} onChange={setField("payeeName")} />
+        </label>
+        <label className="form-control">
+          <span className="label-text font-medium">Payment recipient type</span>
+          <select className="select select-bordered" value={form.payeeType} onChange={setField("payeeType")}>
+            <option value="">Not set</option>
+            {paymentOptions.payeeTypes.map((type) => (
+              <option key={type} value={type}>{type}</option>
+            ))}
+          </select>
+        </label>
+        <label className="form-control">
+          <span className="label-text font-medium">Preferred payment method</span>
+          <select className="select select-bordered" value={form.preferredPaymentMethod} onChange={setField("preferredPaymentMethod")}>
+            <option value="">Not set</option>
+            {paymentOptions.paymentMethods.map((method) => (
+              <option key={method} value={method}>{paymentMethodLabel(method)}</option>
+            ))}
+          </select>
+        </label>
+        <label className="form-control">
+          <span className="label-text font-medium">Preferred settlement currency</span>
+          <select className="select select-bordered" value={form.settlementCurrency} onChange={setField("settlementCurrency")}>
+            <option value="">Not set</option>
+            {paymentOptions.currencies.map((currency) => (
+              <option key={currency} value={currency}>{currency}</option>
+            ))}
+          </select>
+        </label>
+        {business ? (
+          <label className="form-control md:col-span-2 md:max-w-md">
+            <span className="label-text font-medium">Owner who receives payments</span>
+            <select className="select select-bordered" value={form.paymentRecipientPersonId} onChange={setField("paymentRecipientPersonId")}>
+              <option value="">Not set</option>
+              {owners.map((owner) => (
+                <option key={owner.personId} value={owner.personId}>{owner.displayName}</option>
+              ))}
+            </select>
+            {owners.length === 0 && <span className="label-text-alt mt-1">Add an owner in the People section below, then reload this page to choose them here.</span>}
+          </label>
+        ) : (
+          <p className="md:col-span-2 text-sm text-base-content/70">After you create the business, add its owners and choose who receives payments.</p>
         )}
       </fieldset>
 

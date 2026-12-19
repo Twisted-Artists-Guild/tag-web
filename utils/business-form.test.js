@@ -6,6 +6,8 @@ import {
   emptyBusinessForm,
   formFromBusiness,
   maskTaxId,
+  ownersFromPeople,
+  paymentMethodLabel,
   profileFor,
   structureLabel,
   validateBusinessForm,
@@ -53,6 +55,32 @@ test('editing keeps stored tax identifiers hidden and a blank value means keep',
   assert.deepEqual(validateBusinessForm(form, profileFor(profiles, 'US')), [])
   assert.deepEqual(buildBusinessRequest(form).taxIds, [{ typeCode: 'EIN', region: null, value: null }])
   assert.equal(maskTaxId('6789'), '•••• 6789')
+})
+
+test('payment preferences are optional, trimmed and sent as numbers where needed', () => {
+  const empty = buildBusinessRequest(valid())
+  assert.equal(empty.payeeName, null)
+  assert.equal(empty.paymentRecipientPersonId, null)
+  const filled = buildBusinessRequest({ ...valid(), payeeName: ' Band LLC ', payeeType: 'Business', preferredPaymentMethod: 'WIRE', settlementCurrency: 'CAD', paymentRecipientPersonId: '4' })
+  assert.deepEqual(
+    [filled.payeeName, filled.payeeType, filled.preferredPaymentMethod, filled.settlementCurrency, filled.paymentRecipientPersonId],
+    ['Band LLC', 'Business', 'WIRE', 'CAD', 4],
+  )
+  const form = formFromBusiness({ country: 'US', payeeName: 'X', paymentRecipientPersonId: 4, taxIds: [] })
+  assert.equal(form.paymentRecipientPersonId, '4')
+  assert.equal(formFromBusiness({ country: 'US', taxIds: [] }).paymentRecipientPersonId, '')
+  assert.equal(validateBusinessForm({ ...valid(), payeeName: 'x'.repeat(201) }, profileFor(profiles, 'US')).length, 1)
+})
+
+test('payment method labels and the list of owners who can receive payments', () => {
+  assert.equal(paymentMethodLabel('WIRE'), 'Wire transfer')
+  assert.equal(paymentMethodLabel('NEW_ONE'), 'NEW_ONE')
+  const people = [
+    { personId: 1, displayName: 'Pat', ownerships: [{}] },
+    { personId: 2, displayName: 'Sam', ownerships: [] },
+  ]
+  assert.deepEqual(ownersFromPeople(people), [{ personId: 1, displayName: 'Pat' }])
+  assert.deepEqual(ownersFromPeople(null), [])
 })
 
 test('changing the country clears country specific fields', () => {
