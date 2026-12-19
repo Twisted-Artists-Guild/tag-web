@@ -45,6 +45,12 @@ export default function StaffContextNav() {
       purpose: "Find venues and assign or remove their owners.",
     },
     {
+      key: "staff-businesses",
+      label: "Businesses",
+      href: "/portal/staff/businesses",
+      purpose: "Find any business and open it for support or compliance work.",
+    },
+    {
       key: "staff-event-report",
       label: "Event Report",
       href: "/portal/staff/events",

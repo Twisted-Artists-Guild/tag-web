@@ -46,12 +46,42 @@ export const emptyOwnershipForm = () => ({ role: '', ownershipPercent: '', effec
 
 export const isActive = (endDate, today) => !endDate || endDate >= today
 
-// The percentage already held by active owners, so the form can warn before the API refuses.
-export function activeOwnershipTotal(people, today) {
+// The percentage already held by active owners, so the form can warn before the API refuses. When editing a row, pass its id so it
+// does not count against itself.
+export function activeOwnershipTotal(people, today, excludeOwnershipId = null) {
   return (people ?? [])
     .flatMap((person) => person.ownerships ?? [])
-    .filter((ownership) => isActive(ownership.endDate, today))
+    .filter((ownership) => ownership.ownershipId !== excludeOwnershipId && isActive(ownership.endDate, today))
     .reduce((sum, ownership) => sum + Number(ownership.ownershipPercent ?? 0), 0)
+}
+
+export const formFromOwnership = (ownership) => ({
+  role: ownership.role ?? '',
+  ownershipPercent: ownership.ownershipPercent == null ? '' : String(ownership.ownershipPercent),
+  effectiveDate: ownership.effectiveDate ?? '',
+  endDate: ownership.endDate ?? '',
+})
+
+export const formFromEmployment = (employment) => ({
+  status: employment.status ?? 'Active',
+  jobTitle: employment.jobTitle ?? '',
+  hireDate: employment.hireDate ?? '',
+  endDate: employment.endDate ?? '',
+})
+
+// Searching for a member is only worth a request with enough letters; the API limits the results.
+export const MEMBER_SEARCH_MIN_LENGTH = 2
+
+export function memberSearchUrl(query) {
+  const term = text(query)
+  if (term.length < MEMBER_SEARCH_MIN_LENGTH) return null
+  return `/api/search/user?q=${encodeURIComponent(term)}&limit=10`
+}
+
+export function memberLabel(user) {
+  const name = [user?.preferredName || user?.firstName, user?.famName].map(text).filter(Boolean).join(' ')
+  const username = user?.username ? `@${user.username}` : ''
+  return [name, username].filter(Boolean).join(' ') || `Member ${user?.userID ?? user?.userId ?? ''}`.trim()
 }
 
 export function validateOwnershipForm(form, otherActiveTotal, today) {
