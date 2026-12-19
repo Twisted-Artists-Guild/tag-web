@@ -10,10 +10,12 @@ import {
   maskTaxId,
   paymentMethodLabel,
   profileFor,
+  taxIdRevealUrl,
   validateBusinessForm,
 } from "@/utils/business-form"
 
 const BUSINESS_API = "/api/Business"
+const REVEAL_SECONDS = 30
 
 const NO_PAYMENT_OPTIONS = { payeeTypes: [], paymentMethods: [], currencies: [] }
 
@@ -29,6 +31,24 @@ export default function BusinessForm({ profiles, business = null, paymentOptions
     setForm((current) => ({ ...current, taxIds: current.taxIds.map((row, i) => (i === index ? { ...row, ...patch } : row)) }))
 
   const usedTypes = new Set(form.taxIds.map((row) => row.typeCode))
+
+  const [revealed, setRevealed] = useState({})
+  const taxIdKey = (row) => `${row.typeCode}|${String(row.region ?? "").trim().toUpperCase()}`
+  const hideTaxId = (row) => setRevealed((current) => ({ ...current, [taxIdKey(row)]: undefined }))
+  const revealTaxId = async (row) => {
+    try {
+      const response = await fetch(taxIdRevealUrl(business.businessEntityID, row), { cache: "no-store" })
+      if (!response.ok) {
+        setErrors([getApiErrorMessage(await response.text(), response.status, "reveal the tax identifier")])
+        return
+      }
+      const { value } = await response.json()
+      setRevealed((current) => ({ ...current, [taxIdKey(row)]: value }))
+      setTimeout(() => hideTaxId(row), REVEAL_SECONDS * 1000)
+    } catch {
+      setErrors(["Unable to reveal the tax identifier. Please try again."])
+    }
+  }
   const addableTypes = (profile?.taxIdTypes ?? []).filter((type) => type.requiresRegion || !usedTypes.has(type.code))
 
   const addTaxId = (typeCode) => {
@@ -137,7 +157,8 @@ export default function BusinessForm({ profiles, business = null, paymentOptions
           <input className="input input-bordered" value={form.taxClassification} maxLength={100} onChange={setField("taxClassification")} />
         </label>
         <p className="text-sm text-base-content/70">
-          Tax identifiers are encrypted when stored. Saved values are never shown again; leave a value blank to keep it.
+          Tax identifiers are encrypted when stored and shown masked. Leave a value blank to keep it. You can reveal a saved value for 30
+          seconds; each reveal is recorded in the audit log.
         </p>
         {form.taxIds.map((row, index) => {
           const type = profile?.taxIdTypes.find((item) => item.code === row.typeCode)
@@ -161,6 +182,18 @@ export default function BusinessForm({ profiles, business = null, paymentOptions
                   onChange={(event) => setTaxId(index, { value: event.target.value })}
                 />
               </label>
+              {business && row.lastFour && (
+                <span className="flex items-center gap-2">
+                  {revealed[taxIdKey(row)] ? (
+                    <>
+                      <code className="rounded bg-base-200 px-2 py-1 text-sm" data-testid="revealed-tax-id">{revealed[taxIdKey(row)]}</code>
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => hideTaxId(row)}>Hide</button>
+                    </>
+                  ) : (
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => revealTaxId(row)}>Reveal</button>
+                  )}
+                </span>
+              )}
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setForm((current) => ({ ...current, taxIds: current.taxIds.filter((_, i) => i !== index) }))}>
                 Remove
               </button>

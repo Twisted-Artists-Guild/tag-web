@@ -10,6 +10,10 @@ import {
   emptyEmploymentForm,
   emptyOwnershipForm,
   emptyPersonForm,
+  formFromEmployment,
+  formFromOwnership,
+  memberLabel,
+  memberSearchUrl,
   toggleRole,
   validateEmploymentForm,
   validateOwnershipForm,
@@ -52,6 +56,33 @@ test('employment checks the dates and title and builds a trimmed request', () =>
   assert.equal(validateEmploymentForm({ ...emptyEmploymentForm(), hireDate: '2024-02-01', endDate: '2024-01-01' }).length, 1)
   assert.equal(validateEmploymentForm({ ...emptyEmploymentForm(), jobTitle: 'x'.repeat(101) }).length, 1)
   assert.deepEqual(buildEmploymentRequest({ ...emptyEmploymentForm(), jobTitle: ' Booker ' }), { status: 'Active', jobTitle: 'Booker', hireDate: null, endDate: null })
+})
+
+test('editing a row does not count its own percentage and forms start from the saved values', () => {
+  const people = [{ ownerships: [{ ownershipId: 1, ownershipPercent: 60, endDate: null }, { ownershipId: 2, ownershipPercent: 30, endDate: null }] }]
+  assert.equal(activeOwnershipTotal(people, today), 90)
+  assert.equal(activeOwnershipTotal(people, today, 1), 30)
+  assert.deepEqual(formFromOwnership({ role: 'Partner', ownershipPercent: 40, effectiveDate: '2024-01-01', endDate: null }), {
+    role: 'Partner',
+    ownershipPercent: '40',
+    effectiveDate: '2024-01-01',
+    endDate: '',
+  })
+  assert.equal(formFromOwnership({ role: 'Partner', ownershipPercent: null, effectiveDate: '2024-01-01' }).ownershipPercent, '')
+  assert.deepEqual(formFromEmployment({ status: 'Former', jobTitle: null, hireDate: '2020-01-01', endDate: '2021-01-01' }), {
+    status: 'Former',
+    jobTitle: '',
+    hireDate: '2020-01-01',
+    endDate: '2021-01-01',
+  })
+})
+
+test('member search needs enough letters, encodes the term and labels people without emails', () => {
+  assert.equal(memberSearchUrl(' a '), null)
+  assert.equal(memberSearchUrl('pat & co'), '/api/search/user?q=pat%20%26%20co&limit=10')
+  assert.equal(memberLabel({ userID: 9, username: 'pat', firstName: 'Pat', famName: 'Doe', emailOne: 'x@y.z' }), 'Pat Doe @pat')
+  assert.equal(memberLabel({ userID: 9, preferredName: 'Patty', username: 'pat' }), 'Patty @pat')
+  assert.equal(memberLabel({ userID: 9 }), 'Member 9')
 })
 
 test('roles toggle independently and descriptions read well', () => {

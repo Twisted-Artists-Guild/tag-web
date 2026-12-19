@@ -10,6 +10,10 @@ import {
   emptyEmploymentForm,
   emptyOwnershipForm,
   emptyPersonForm,
+  formFromEmployment,
+  formFromOwnership,
+  memberLabel,
+  memberSearchUrl,
   roleLabel,
   toggleRole,
   validateEmploymentForm,
@@ -38,19 +42,19 @@ function ErrorList({ errors }) {
   )
 }
 
-function OwnershipForm({ data, people, onSubmit }) {
-  const [form, setForm] = useState(emptyOwnershipForm())
+function OwnershipForm({ data, people, onSubmit, initial = null, excludeId = null, submitLabel = "Add ownership", onCancel = null }) {
+  const [form, setForm] = useState(initial ?? emptyOwnershipForm())
   const [errors, setErrors] = useState([])
   const set = (name) => (event) => setForm((current) => ({ ...current, [name]: event.target.value }))
 
   const submit = async (event) => {
     event.preventDefault()
-    const problems = validateOwnershipForm(form, activeOwnershipTotal(people, today()), today())
+    const problems = validateOwnershipForm(form, activeOwnershipTotal(people, today(), excludeId), today())
     setErrors(problems)
     if (problems.length) return
     try {
       await onSubmit(buildOwnershipRequest(form))
-      setForm(emptyOwnershipForm())
+      if (!initial) setForm(emptyOwnershipForm())
     } catch (error) {
       setErrors([error.message])
     }
@@ -79,14 +83,15 @@ function OwnershipForm({ data, people, onSubmit }) {
           <span className="label-text text-xs">End date (optional)</span>
           <input type="date" className="input input-bordered input-sm" value={form.endDate} onChange={set("endDate")} />
         </label>
-        <button type="submit" className="btn btn-sm btn-outline">Add ownership</button>
+        <button type="submit" className="btn btn-sm btn-outline">{submitLabel}</button>
+        {onCancel && <button type="button" className="btn btn-sm btn-ghost" onClick={onCancel}>Cancel</button>}
       </div>
     </form>
   )
 }
 
-function EmploymentForm({ data, onSubmit }) {
-  const [form, setForm] = useState(emptyEmploymentForm())
+function EmploymentForm({ data, onSubmit, initial = null, submitLabel = "Add employment", onCancel = null }) {
+  const [form, setForm] = useState(initial ?? emptyEmploymentForm())
   const [errors, setErrors] = useState([])
   const set = (name) => (event) => setForm((current) => ({ ...current, [name]: event.target.value }))
 
@@ -97,7 +102,7 @@ function EmploymentForm({ data, onSubmit }) {
     if (problems.length) return
     try {
       await onSubmit(buildEmploymentRequest(form))
-      setForm(emptyEmploymentForm())
+      if (!initial) setForm(emptyEmploymentForm())
     } catch (error) {
       setErrors([error.message])
     }
@@ -125,7 +130,8 @@ function EmploymentForm({ data, onSubmit }) {
           <span className="label-text text-xs">End date (optional)</span>
           <input type="date" className="input input-bordered input-sm" value={form.endDate} onChange={set("endDate")} />
         </label>
-        <button type="submit" className="btn btn-sm btn-outline">Add employment</button>
+        <button type="submit" className="btn btn-sm btn-outline">{submitLabel}</button>
+        {onCancel && <button type="button" className="btn btn-sm btn-ghost" onClick={onCancel}>Cancel</button>}
       </div>
     </form>
   )
@@ -134,7 +140,9 @@ function EmploymentForm({ data, onSubmit }) {
 function PersonCard({ person, data, people, base, onChange, onRemove, run }) {
   const personUrl = `${base}/${person.personId}`
   const isMember = person.userId != null
-
+  const [editing, setEditing] = useState(null)
+  const stopEditing = () => setEditing(null)
+  const isEditing = (kind, id) => editing?.kind === kind && editing.id === id
   return (
     <article className="card bg-base-100 border border-base-300">
       <div className="card-body gap-3 p-4">
@@ -177,12 +185,32 @@ function PersonCard({ person, data, people, base, onChange, onRemove, run }) {
         <div>
           <p className="text-sm font-medium">Ownership</p>
           <ul className="space-y-1">
-            {person.ownerships.map((ownership) => (
-              <li key={ownership.ownershipId} className="flex items-center justify-between gap-2 text-sm">
-                <span>{describeOwnership(ownership)}</span>
-                <button type="button" className="btn btn-ghost btn-xs" onClick={() => run(() => call(`${personUrl}/ownerships/${ownership.ownershipId}`, "DELETE"), onChange)}>Remove</button>
-              </li>
-            ))}
+            {person.ownerships.map((ownership) =>
+              isEditing("ownership", ownership.ownershipId) ? (
+                <li key={ownership.ownershipId}>
+                  <OwnershipForm
+                    data={data}
+                    people={people}
+                    initial={formFromOwnership(ownership)}
+                    excludeId={ownership.ownershipId}
+                    submitLabel="Save"
+                    onCancel={stopEditing}
+                    onSubmit={async (body) => {
+                      await run(() => call(`${personUrl}/ownerships/${ownership.ownershipId}`, "PUT", body), onChange, true)
+                      stopEditing()
+                    }}
+                  />
+                </li>
+              ) : (
+                <li key={ownership.ownershipId} className="flex items-center justify-between gap-2 text-sm">
+                  <span>{describeOwnership(ownership)}</span>
+                  <span className="flex gap-1">
+                    <button type="button" className="btn btn-ghost btn-xs" onClick={() => setEditing({ kind: "ownership", id: ownership.ownershipId })}>Edit</button>
+                    <button type="button" className="btn btn-ghost btn-xs" onClick={() => run(() => call(`${personUrl}/ownerships/${ownership.ownershipId}`, "DELETE"), onChange)}>Remove</button>
+                  </span>
+                </li>
+              ),
+            )}
           </ul>
           <OwnershipForm data={data} people={people} onSubmit={(body) => run(() => call(`${personUrl}/ownerships`, "POST", body), onChange, true)} />
         </div>
@@ -190,12 +218,30 @@ function PersonCard({ person, data, people, base, onChange, onRemove, run }) {
         <div>
           <p className="text-sm font-medium">Employment</p>
           <ul className="space-y-1">
-            {person.employments.map((employment) => (
-              <li key={employment.employmentId} className="flex items-center justify-between gap-2 text-sm">
-                <span>{describeEmployment(employment)}</span>
-                <button type="button" className="btn btn-ghost btn-xs" onClick={() => run(() => call(`${personUrl}/employments/${employment.employmentId}`, "DELETE"), onChange)}>Remove</button>
-              </li>
-            ))}
+            {person.employments.map((employment) =>
+              isEditing("employment", employment.employmentId) ? (
+                <li key={employment.employmentId}>
+                  <EmploymentForm
+                    data={data}
+                    initial={formFromEmployment(employment)}
+                    submitLabel="Save"
+                    onCancel={stopEditing}
+                    onSubmit={async (body) => {
+                      await run(() => call(`${personUrl}/employments/${employment.employmentId}`, "PUT", body), onChange, true)
+                      stopEditing()
+                    }}
+                  />
+                </li>
+              ) : (
+                <li key={employment.employmentId} className="flex items-center justify-between gap-2 text-sm">
+                  <span>{describeEmployment(employment)}</span>
+                  <span className="flex gap-1">
+                    <button type="button" className="btn btn-ghost btn-xs" onClick={() => setEditing({ kind: "employment", id: employment.employmentId })}>Edit</button>
+                    <button type="button" className="btn btn-ghost btn-xs" onClick={() => run(() => call(`${personUrl}/employments/${employment.employmentId}`, "DELETE"), onChange)}>Remove</button>
+                  </span>
+                </li>
+              ),
+            )}
           </ul>
           <EmploymentForm data={data} onSubmit={(body) => run(() => call(`${personUrl}/employments`, "POST", body), onChange, true)} />
         </div>
@@ -204,11 +250,77 @@ function PersonCard({ person, data, people, base, onChange, onRemove, run }) {
   )
 }
 
+// Finds a TAG member by name or username. The API only returns public members to normal users and never their email.
+function MemberPicker({ selected, onSelect }) {
+  const [term, setTerm] = useState("")
+  const [results, setResults] = useState(null)
+  const [error, setError] = useState("")
+
+  const search = async () => {
+    const url = memberSearchUrl(term)
+    if (!url) {
+      setError("Type at least two letters.")
+      return
+    }
+    setError("")
+    try {
+      const found = await call(url, "GET")
+      setResults(Array.isArray(found) ? found : [])
+    } catch (searchError) {
+      setError(searchError.message)
+    }
+  }
+
+  if (selected) {
+    return (
+      <p className="text-sm">
+        Selected: <span className="font-medium">{selected.label}</span>{" "}
+        <button type="button" className="btn btn-ghost btn-xs" onClick={() => onSelect(null)}>Change</button>
+      </p>
+    )
+  }
+
+  return (
+    <div className="space-y-2 md:max-w-md">
+      <label className="form-control">
+        <span className="label-text">Search members by name or username</span>
+        <span className="flex gap-2">
+          <input
+            className="input input-bordered input-sm flex-1"
+            value={term}
+            maxLength={50}
+            onChange={(event) => setTerm(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault()
+                search()
+              }
+            }}
+          />
+          <button type="button" className="btn btn-sm btn-outline" onClick={search}>Search</button>
+        </span>
+      </label>
+      {error && <p role="alert" className="text-sm text-error">{error}</p>}
+      {results && results.length === 0 && <p className="text-sm text-base-content/70">No members found.</p>}
+      {results && results.length > 0 && (
+        <ul className="menu menu-sm rounded-box border border-base-300 bg-base-100">
+          {results.map((user) => (
+            <li key={user.userID}>
+              <button type="button" onClick={() => onSelect({ userId: user.userID, label: memberLabel(user) })}>{memberLabel(user)}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 export default function BusinessPeoplePanel({ businessId }) {
   const base = `/api/Business/${businessId}/people`
   const [data, setData] = useState(null)
   const [message, setMessage] = useState("")
   const [form, setForm] = useState(emptyPersonForm())
+  const [member, setMember] = useState(null)
   const [formErrors, setFormErrors] = useState([])
 
   const load = useCallback(async () => {
@@ -244,12 +356,14 @@ export default function BusinessPeoplePanel({ businessId }) {
 
   const addPerson = async (event) => {
     event.preventDefault()
-    const problems = validatePersonForm(form)
+    const candidate = form.kind === "member" ? { ...form, userId: String(member?.userId ?? "") } : form
+    const problems = form.kind === "member" && !member ? ["Search for a member and select them."] : validatePersonForm(candidate)
     setFormErrors(problems)
     if (problems.length) return
     try {
-      await call(base, "POST", buildPersonRequest(form))
+      await call(base, "POST", buildPersonRequest(candidate))
       setForm(emptyPersonForm())
+      setMember(null)
       await load()
     } catch (error) {
       setFormErrors([error.message])
@@ -292,10 +406,7 @@ export default function BusinessPeoplePanel({ businessId }) {
                 </label>
               </div>
               {form.kind === "member" ? (
-                <label className="form-control md:max-w-xs">
-                  <span className="label-text">Member user id</span>
-                  <input className="input input-bordered input-sm" inputMode="numeric" value={form.userId} onChange={set("userId")} />
-                </label>
+                <MemberPicker selected={member} onSelect={setMember} />
               ) : (
                 <div className="grid gap-2 md:grid-cols-3">
                   <label className="form-control">
