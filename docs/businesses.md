@@ -38,6 +38,17 @@ preferred settlement currency, and, when editing, the owner who receives payment
 with at least one ownership; add owners in the People section and reload the page to choose them. Bank account details are not
 collected on the website. The API repo documents the fields and how payroll, payouts and tax reporting can build on them.
 
+## Hardening and polish (#494)
+
+- **Reveal a tax ID:** on `/portal/business/<id>`, each saved tax identifier has a Reveal button. It shows the full value for 30 seconds
+  (or until you press Hide). Each reveal is recorded in the audit log with who and which business, never the value. Only people who can
+  manage the business can reveal.
+- **Edit in place:** ownerships and employments now have an Edit button next to Remove. The percentage check ignores the row being edited.
+- **Find a member:** adding a TAG member now searches by name or username (two letters minimum) instead of asking for a user id. Normal users only
+  find public members and never see emails.
+- **Staff list:** `/portal/staff/businesses` (linked from the staff menu) lists every business with search and Load more. Staff only; it
+  never shows tax identifiers.
+
 ## Artists and venues (#486)
 
 - **Artist:** on `/portal/artist/<slug>/edit`, in the business details step, a Businesses section lists the linked businesses and lets
@@ -56,6 +67,8 @@ instead. The API repo documents the backfill script that turns existing values i
 - `utils/business-form.js` (tests in `utils/business-form.test.js`): form defaults, validation and request building.
 - `utils/business-people.js` (tests in `utils/business-people.test.js`): people, ownership, employment and role helpers.
 - `utils/business-links.js` (tests in `utils/business-links.test.js`): link lists and URLs.
+- `utils/business-staff.js` (tests in `utils/business-staff.test.js`): staff list URL and paging.
+- `pages/portal/staff/businesses/`: the staff list.
 - `components/portal/BusinessForm.js`: the shared create and edit form. `components/portal/BusinessPeoplePanel.js`: the People section.
   `components/portal/BusinessLinksPanel.js`: the Businesses section used on artist and venue pages.
 - `pages/portal/business/`: list page and the create/edit page.
