@@ -10,6 +10,7 @@ import {
   paymentMethodLabel,
   profileFor,
   structureLabel,
+  taxIdRevealUrl,
   validateBusinessForm,
 } from './business-form.js'
 
@@ -81,6 +82,12 @@ test('payment method labels and the list of owners who can receive payments', ()
   ]
   assert.deepEqual(ownersFromPeople(people), [{ personId: 1, displayName: 'Pat' }])
   assert.deepEqual(ownersFromPeople(null), [])
+})
+
+test('the tax id reveal url is built from numeric ids and encoded parts', () => {
+  assert.equal(taxIdRevealUrl('3', { typeCode: 'EIN', region: null }), '/api/Business/3/tax-ids/EIN')
+  assert.equal(taxIdRevealUrl(3, { typeCode: 'PROVINCIAL_TAX', region: 'bc' }), '/api/Business/3/tax-ids/PROVINCIAL_TAX?region=bc')
+  assert.equal(taxIdRevealUrl(3, { typeCode: 'a/b', region: 'x&y' }), '/api/Business/3/tax-ids/a%2Fb?region=x%26y')
 })
 
 test('changing the country clears country specific fields', () => {

@@ -125,6 +125,12 @@ const PAYMENT_METHOD_LABELS = { BANK_TRANSFER: 'Bank transfer (ACH/EFT)', CHECK:
 
 export const paymentMethodLabel = (code) => PAYMENT_METHOD_LABELS[code] || code
 
+// Where a manager can read one saved tax identifier in full. The API audits every request.
+export function taxIdRevealUrl(businessId, taxId) {
+  const region = text(taxId?.region)
+  return `/api/Business/${Number(businessId)}/tax-ids/${encodeURIComponent(taxId?.typeCode ?? '')}${region ? `?region=${encodeURIComponent(region)}` : ''}`
+}
+
 // The people who can be designated to receive payments: those with at least one ownership.
 export function ownersFromPeople(people) {
   return (Array.isArray(people) ? people : [])
