@@ -48,12 +48,52 @@ You need three accounts: **Reporter** (an ordinary user), **Moderator** (Moderat
 1. Take a moderator who has no active row in `"Staffs"` (the API doc has the query to find them). As that user, add a note to a report.
 2. Expected: the page shows "Your account has no active staff record..." and nothing is saved in `ModerationActions`.
 
+## Moderators (story #505)
+
+Moderators are managed on `/portal/staff/moderators` (in the staff menu). It lists the current moderators and lets you search for a member
+and make them a moderator, or remove the role. This is the **only** way the role changes. The profile editing pages can no longer set it.
+
+- Granting also gives the person an active staff record (moderation actions need one). A moderator without one shows a **No active staff record** badge.
+- The last moderator cannot be removed.
+- Every grant and removal is written to the audit log.
+- The rest of the profile rules: you can edit only your own profile, ban and membership fields can only be changed by moderators or admins, and only you or a moderator can delete an account.
+
+### Test: moderators screen
+You need **Moderator** (flag plus staff record), **Ordinary** and **Other** accounts. Restart the API. No script is needed.
+1. As **Moderator**, open `/portal/staff/moderators`. Expected: the current moderators are listed, each with **Remove role**.
+2. Search for **Ordinary** by name or username (two letters minimum) and click **Make moderator**, then confirm. Expected: "Moderator role granted." and Ordinary appears in the list without a warning badge.
+3. Check the database: `SELECT "Moderator" FROM "Users" WHERE "UserID" = <ordinary id>;` is true, `SELECT * FROM "Staffs" WHERE "UserID" = <ordinary id>;` has an active row with the Moderator staff role, and
+   `SELECT "LogTimestamp","ShortText","LoggedData" FROM "Logs" WHERE "Tags" LIKE '%event=moderator%' ORDER BY 1 DESC;` shows the grant with your id and theirs.
+4. Make Ordinary a moderator again. Expected: no error, and no second audit row.
+5. Sign in as Ordinary: `/portal/staff/moderation` now works for them. Then, as Moderator, click **Remove role** on Ordinary and confirm. Expected: "Moderator role removed." and their access to moderation is gone.
+6. Remove all moderators but one, then try to remove the last. Expected: "The last moderator cannot be removed. Make someone else a moderator first."
+7. As **Other** (not a moderator), open `/portal/staff/moderators`: 404. In the console, `fetch('/api/moderators').then(r=>r.status)` returns 404, and `fetch('/api/moderators/<id>',{method:'PUT'}).then(r=>r.status)` returns 404. Signed out, they return 401.
+
+### Test: nobody can make themselves a moderator
+1. As **Ordinary**, open your profile edit page and save a change (for example the name). Expected: it saves.
+2. In the console as Ordinary, run
+   `fetch('/api/user-details/<your id>',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({userID:<your id>,emailOne:'<your email>',username:'<your username>',moderator:true,membershipBanned:false,boardValidated:true})}).then(r=>r.status)`.
+   Expected: 204, but `SELECT "Moderator","BoardValidated" FROM "Users" WHERE "UserID" = <your id>;` is still false for both.
+3. Try the same for **someone else's** id. Expected: 403 and nothing changes. `fetch('/api/user-details/<other id>',{method:'DELETE'})` also returns 403.
+4. As **Moderator**, edit someone's ban fields with the same call (`membershipBanned:true,bannedReason:'test'`). Expected: 204 and the ban fields change, but `Moderator` never does.
+5. Signed out, `fetch('/api/user-details',{method:'POST'...})` returns 401, and as Ordinary 403.
+
 ## Code
 
 - `utils/moderation-reports.js` (tests in `utils/moderation-reports.test.js`): builds the report request (site-path links only, no user id) and the error messages.
 - `components/moderation/ReportButton.js`: the report button. `pages/portal/staff/moderation/index.js`: the moderation page.
+- `utils/moderators.js` (tests in `utils/moderators.test.js`): moderator list helpers and messages. `pages/portal/staff/moderators/index.js`: the moderators screen.
+
+## Gaps that are not fixed yet
+
+The private user details endpoints still trust a user id in the query string, and the username reserve and update endpoints have no
+authorization. See the API doc. They need their own story.
 
 ## Deployment notes
 
-Access to the report API is now limited to users flagged Moderator. Before deploying, run the two queries in the API doc to see who loses
-access (staff without the flag) and who cannot take actions (moderators without a staff record).
+- Access to the report API is now limited to users flagged Moderator. Before deploying, run the two queries in the API doc to see who loses
+  access (staff without the flag) and who cannot take actions (moderators without a staff record).
+- Make sure at least one person is a moderator (or holds the admin role) before deploying, because the role can no longer be set from a profile.
+  The new moderators screen can then grant it. A new database's first moderator is set in SQL.
+- Existing "Moderator" staff role: granting uses the staff role named `Moderator`. If it is missing from `StaffRoles`, a staff record is not
+  created and the screen shows the "No active staff record" badge.
