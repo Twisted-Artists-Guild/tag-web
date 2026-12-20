@@ -48,9 +48,14 @@ test('an unsafe link in a notification is dropped, never shown as a link', () =>
 })
 
 test('every kind has a label, and an unknown one is just an event', () => {
-  for (const kind of ['TicketPurchased', 'EventPublished', 'EventUpdated', 'EventCancelled', 'Reminder24h', 'Reminder2h', 'Reminder30m']) assert.notEqual(kindLabel(kind), 'Event', kind)
+  for (const kind of ['TicketPurchased', 'EventPublished', 'EventUpdated', 'EventCancelled', 'Reminder24h', 'Reminder2h', 'Reminder30m', 'ContentReportNew']) assert.notEqual(kindLabel(kind), 'Event', kind)
   assert.equal(kindLabel('Mystery'), 'Event')
   assert.equal(kindLabel(null), 'Event')
+})
+
+test('a moderation notice keeps its portal link and label', () => {
+  const n = normalizeEventNotification(raw({ Kind: 'ContentReportNew', Title: 'New content report to review', Body: 'New Listing report.', Url: '/portal/staff/moderation', Pinned: false, HighPriority: false, EventID: null }))
+  assert.deepEqual([n.label, n.href, n.eventId, n.read], ['Moderation', '/portal/staff/moderation', null, false])
 })
 
 test('a list drops rows without an id or title, and a bad response is safe', () => {

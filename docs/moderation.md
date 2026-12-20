@@ -78,8 +78,28 @@ You need **Moderator** (flag plus staff record), **Ordinary** and **Other** acco
 4. As **Moderator**, edit someone's ban fields with the same call (`membershipBanned:true,bannedReason:'test'`). Expected: 204 and the ban fields change, but `Moderator` never does.
 5. Signed out, `fetch('/api/user-details',{method:'POST'...})` returns 401, and as Ordinary 403.
 
+## Moderator notifications (story #507)
+
+When someone reports content, **every moderator** (except the person who reported it, and banned members) gets a notification in the header
+bell: "New content report to review". Clicking it opens `/portal/staff/moderation`. There is no on-shift setting, so all moderators are told.
+A moderator who is signed in sees the bell update straight away; otherwise it appears the next time they load a page.
+
+### Test: moderators are notified
+You need **Reporter**, two moderators **Moderator A** and **Moderator B**, and **Other** (not a moderator). Restart the API. No script is needed.
+1. As **Reporter**, report a listing with the flag button.
+2. Check the database: `SELECT "UserID","Kind","Title","Body","Url","DedupeKey" FROM "UserNotifications" WHERE "Kind" = 'ContentReportNew' ORDER BY 1 DESC;`
+   Expected: one row for Moderator A and one for Moderator B, none for Reporter or Other, with the Url `/portal/staff/moderation`.
+3. Sign in as **Moderator A**. The bell shows a new item "New content report to review" with the text "New Listing report. Open the moderation portal to review it." Click it.
+   Expected: you land on `/portal/staff/moderation`, and the item is marked read when you mark notifications read.
+4. As **Other**, the bell has no such item. As **Reporter**, neither.
+5. Report something **as Moderator A**. Expected: Moderator B gets a notice, Moderator A does not.
+6. Report the same item twice as Reporter. Expected: each report notifies the moderators once, so each moderator ends up with two notices.
+7. A banned moderator (membership banned) gets nothing.
+8. With a moderator signed in on another browser, file a report. Expected: their bell updates without reloading.
+
 ## Code
 
+- `utils/event-notifications.js`: labels the new kind "Moderation". The bell already shows any notification with its link.
 - `utils/moderation-reports.js` (tests in `utils/moderation-reports.test.js`): builds the report request (site-path links only, no user id) and the error messages.
 - `components/moderation/ReportButton.js`: the report button. `pages/portal/staff/moderation/index.js`: the moderation page.
 - `utils/moderators.js` (tests in `utils/moderators.test.js`): moderator list helpers and messages. `pages/portal/staff/moderators/index.js`: the moderators screen.

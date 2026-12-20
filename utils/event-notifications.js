@@ -25,6 +25,7 @@ const KIND_LABELS = {
   Reminder24h: 'Reminder',
   Reminder2h: 'Reminder',
   Reminder30m: 'Reminder',
+  ContentReportNew: 'Moderation',
 }
 
 export function kindLabel(kind) {
