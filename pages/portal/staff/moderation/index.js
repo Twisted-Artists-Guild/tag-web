@@ -15,6 +15,7 @@ import { useRouter } from 'next/router';
 import TagSEO from '@/components/TagSEO';
 import Link from 'next/link';
 import { getModerationPageContext } from '@/utils/page-management';
+import { actionErrorMessage, moderationAccessMessage } from '@/utils/moderation-reports';
 import {
     IoFlagOutline,
     IoShieldCheckmarkOutline,
@@ -48,7 +49,7 @@ const ACTION_TYPES = [
 ];
 
 export default function ModerationDashboard() {
-    const { data: session, status: authStatus } = useSession();
+    const { status: authStatus } = useSession();
     const router = useRouter();
     const pageContext = getModerationPageContext(router.query);
 
@@ -57,6 +58,7 @@ export default function ModerationDashboard() {
     const [totalPages, setTotalPages] = useState(1);
     const [page, setPage] = useState(1);
     const [loading, setLoading] = useState(true);
+    const [accessMessage, setAccessMessage] = useState('');
 
     // Filters
     const [filterStatus, setFilterStatus] = useState('');
@@ -94,6 +96,9 @@ export default function ModerationDashboard() {
                 setReports(data.items || []);
                 setTotalCount(data.totalCount || 0);
                 setTotalPages(data.totalPages || 1);
+                setAccessMessage('');
+            } else {
+                setAccessMessage(moderationAccessMessage(res.status));
             }
         } catch (err) {
             console.error("Failed to load reports", err);
@@ -109,8 +114,7 @@ export default function ModerationDashboard() {
         setLastActionResult(null);
 
         try {
-            const staffId = session?.user?.staffId || session?.user?.id;
-            const res = await fetch('/api/ContentReport/action?staffId=' + staffId, {
+            const res = await fetch('/api/ContentReport/action', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -132,6 +136,8 @@ export default function ModerationDashboard() {
                 setActionNote('');
                 setActionMeta('');
                 fetchReports();
+            } else {
+                setLastActionResult(actionErrorMessage(res.status, await res.text()));
             }
         } catch (err) {
             console.error("Action failed", err);
@@ -142,11 +148,16 @@ export default function ModerationDashboard() {
 
     const handleStatusUpdate = async (reportId, updates) => {
         try {
-            await fetch(`/api/ContentReport/${reportId}/status`, {
+            const res = await fetch(`/api/ContentReport/${reportId}/status`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(updates),
             });
+            if (!res.ok) {
+                setAccessMessage(actionErrorMessage(res.status, await res.text()));
+                return;
+            }
+            setAccessMessage('');
             fetchReports();
             if (selectedReport?.contentReportID === reportId) {
                 setSelectedReport(prev => ({ ...prev, ...updates }));
@@ -204,6 +215,7 @@ export default function ModerationDashboard() {
                 <div className="flex flex-col lg:flex-row gap-6">
                     {/* Reports Table */}
                     <div className="flex-1">
+                        {accessMessage && <div role="alert" className="alert alert-error mb-4 text-sm">{accessMessage}</div>}
                         <div className="card bg-base-100 shadow-sm border border-base-300">
                             <div className="overflow-x-auto">
                                 <table className="table table-sm">
