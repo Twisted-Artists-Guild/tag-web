@@ -13,6 +13,7 @@ import { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/router';
 import { IoFlagOutline, IoClose, IoCheckmarkCircle } from 'react-icons/io5';
+import { buildReportBody, reportErrorMessage } from '@/utils/moderation-reports';
 
 /**
  * Global report button that can be placed next to any content.
@@ -87,19 +88,21 @@ export default function ReportButton({ targetType, targetId, className = '', var
         setError(null);
 
         try {
-            const res = await fetch(`/api/ContentReport?reporterUserId=${session.user.id}`, {
+            const res = await fetch('/api/ContentReport', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
+                body: JSON.stringify(buildReportBody({
                     targetType,
-                    targetID: targetId,
-                    targetURL: targetURL || (typeof window !== 'undefined' ? window.location.pathname : null),
-                    description: description.trim(),
+                    targetId,
+                    targetURL,
+                    pathname: typeof window !== 'undefined' ? window.location.pathname : null,
+                    origin: typeof window !== 'undefined' ? window.location.origin : '',
+                    description,
                     labelIDs: selectedLabels,
-                }),
+                })),
             });
 
-            if (!res.ok) throw new Error("Failed to submit report");
+            if (!res.ok) throw new Error(reportErrorMessage(res.status));
             setSubmitted(true);
         } catch (err) {
             setError(err.message || "Something went wrong. Please try again.");
