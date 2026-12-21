@@ -45,6 +45,12 @@ export default function StaffContextNav() {
       purpose: "Find venues and assign or remove their owners.",
     },
     {
+      key: "staff-moderators",
+      label: "Moderators",
+      href: "/portal/staff/moderators",
+      purpose: "Grant and remove the moderator role.",
+    },
+    {
       key: "staff-businesses",
       label: "Businesses",
       href: "/portal/staff/businesses",

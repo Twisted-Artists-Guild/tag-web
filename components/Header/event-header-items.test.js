@@ -12,6 +12,11 @@ test('event notifications become bell items with their link, pin and unread stat
   assert.deepEqual(toEventHeaderItems(null, () => '', 'a'), [])
 })
 
+test('a moderation notice becomes a bell item that opens the moderation portal', () => {
+  const [item] = toEventHeaderItems([event({ title: 'New content report to review', href: '/portal/staff/moderation' })], () => '', 'a')
+  assert.deepEqual([item.href, item.title, item.unread], ['/portal/staff/moderation', 'New content report to review', true])
+})
+
 test('pinned items come first, then the newest, and the input is left alone', () => {
   const items = [
     { id: 'old', createdAt: '2026-08-11T08:00:00Z' },
