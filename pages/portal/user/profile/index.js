@@ -20,6 +20,7 @@ import UserPrivateContactsStep from "@/components/forms/onboarding/users/UserPri
 import UserProfileMediaStep from "@/components/forms/onboarding/users/UserProfileMediaStep"
 import TagSEO from "@/components/TagSEO"
 import serverFetch from "@/libs/serverFetch"
+import { fetchJsonWithSession } from "@/utils/venue-form"
 
 function getPortalStep(rawStep) {
   const parsed = Number(rawStep || 1)
@@ -77,8 +78,8 @@ export async function getServerSideProps(context) {
   const currentStep = getPortalStep(context.query?.step)
 
   try {
-    const userResponse = await serverFetch(`/user-details/${userId}/private?viewerUserId=${encodeURIComponent(String(userId))}`)
-    const userData = userResponse.ok ? await userResponse.json() : null
+    // The API reads who is asking from the session token, so it is sent with the call.
+    const userData = await fetchJsonWithSession({ req: context.req, path: `/user-details/${userId}/private`, fetchApi: serverFetch })
 
     return {
       props: {

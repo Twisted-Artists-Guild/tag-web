@@ -6,6 +6,7 @@ import { getArtistRegistrationProgress } from "@/utils/onboarding/artistWorkflow
 import { clearVendorRegistrationProgress, getVendorRegistrationProgress } from "@/utils/onboarding/vendorWorkflow"
 import { clearVenueRegistrationProgress, getVenueRegistrationProgress } from "@/utils/onboarding/venueWorkflow"
 import serverFetch from "@/libs/serverFetch"
+import { fetchJsonWithSession } from "@/utils/venue-form"
 
 function getRequestOrigin(req) {
   const forwardedProto = String(req?.headers?.["x-forwarded-proto"] || "").split(",")[0].trim()
@@ -565,9 +566,9 @@ export async function getServerSideProps(context) {
   }
 
   try {
-      const userDetailsRes = await serverFetch(`/user-details/${sessionUserId}/private?viewerUserId=${sessionUserId}`)
-    if (userDetailsRes.ok) {
-      const userData = await userDetailsRes.json()
+    // The API reads who is asking from the session token, so it is sent with the call.
+    const userData = await fetchJsonWithSession({ req: context.req, path: `/user-details/${sessionUserId}/private`, fetchApi: serverFetch })
+    if (userData) {
       const username = String(userData?.username || userData?.Username || "").trim().toLowerCase()
       userRegistrationComplete = Boolean(username)
     }
