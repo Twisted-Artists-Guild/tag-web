@@ -11,6 +11,7 @@ feature and how to test it by hand. The API rules are in the `tag-api` repo: `do
 | #505 | The moderator role can only be granted or removed on `/portal/staff/moderators`, with an audit trail. Profile editing can no longer set it. |
 | #507 | When someone reports content, every moderator (except the reporter) gets a notification to go and review it. |
 | #508 | When a report is resolved or dismissed, the person who reported it is told it was reviewed, and the other moderators are told it was handled. |
+| #509 | Private user details, privacy settings and usernames can no longer be read or changed by naming someone else's id. The pages that load them send the sign-in token. |
 | #506 | Deferred: an on-shift and off-shift toggle. There is no on-shift flag, so all moderators are notified. |
 
 ## Who can do what
@@ -147,20 +148,46 @@ Use the same accounts as above.
 6. As Moderator A, take **Escalate** or **Add Note** on another report. Expected: nothing is sent.
 7. File a report **as Moderator A** and then dismiss it as Moderator B. Expected: Moderator A gets "Your report was reviewed" and not the "handled" one.
 
+## Private user data and usernames (story #509)
+
+Private user details, privacy settings and usernames used to trust a user id sent in the request, so anyone could read or change another
+person's data by naming them (or a moderator). The server now always uses **who is signed in**:
+
+- A person's private details and privacy settings can be read and changed by that person, a moderator, an admin or an active staff member. Everyone else is refused.
+- A username can only be reserved on your own account, and renamed by you, a moderator or an admin.
+- The lists of unpublished artists, listings and vendors are for moderators and admins.
+- The pages that load this data on the server (portal home, profile, join and join/user) now send the sign-in token with their calls. The old `viewerUserId` and `moderatorUserId` parameters are gone from the website.
+
+### Test: private data and usernames
+You need **Me** (an ordinary user), **Other** (another ordinary user), **Moderator**, and a way to sign up a **new** account. Restart the API. No script is needed.
+Use the browser developer console on a page of the site while signed in.
+1. **Normal use still works.** As **Me**, open `/portal/user` (the portal home), `/portal/user/profile` and the header profile menu. Expected: your name, details and privacy settings load as before. Open `/join` and `/join/user`: you are not sent back to choose a username again.
+2. **Private details cannot be spoofed.** As **Other**, run
+   `fetch('/api/user-details/<Me id>/private?viewerUserId=<Me id>').then(r=>r.status)`. Expected: **403**. Try `viewerUserId=<Moderator id>`: still **403**. Same for `/api/user-details/by-username/<Me username>/private`.
+   As **Me**: 200. As **Moderator**: 200. Signed out: 401.
+3. **Privacy settings.** As **Other**: `fetch('/api/userprivacy/by-user/<Me id>').then(r=>r.status)` is 403, and `fetch('/api/userprivacy').then(r=>r.status)` (the list of everyone's settings) is 403. As Me, the first is 200. As Moderator, both are 200. In the join wizard, change a privacy setting as Me and save. Expected: it still saves.
+4. **Usernames.** As **Other**, run
+   `fetch('/api/user-details/<Me id>/update-username',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'hacked-name'})}).then(r=>r.status)`.
+   Expected: **403**, and `SELECT "Username" FROM "Users" WHERE "UserID" = <Me id>;` is unchanged. As Me, renaming works (200); change it back afterwards.
+   As **Other**, `fetch('/api/user-details/reserve-username',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'x-name',email:'<Me email>'})}).then(r=>r.status)` is **403**.
+5. **Registering a new account still works.** Sign out and sign up with a brand-new email. When asked, choose a username on the join page. Expected: it is accepted, `SELECT "UserID","Username" FROM "Users" ORDER BY 1 DESC LIMIT 1;` shows the new user, and after reloading `/join` you are **not** asked to register again.
+6. **Unpublished lists.** As **Other**, `fetch('/api/Artist/admin/unpublished').then(r=>r.status)` is 403, and so are `/api/Listing/admin/unpublished` and `/api/Vendor/admin/unpublished`, even with `?moderatorUserId=<Moderator id>`. As Moderator they return 200. Signed out they return 401.
+
+### What was not changed
+The API doc lists other endpoints that take a user id in the query string (private messages, feed posts and others). They are **not** part of this story and need their own.
+
 ## Code
 
 - `utils/event-notifications.js`: labels the new kind "Moderation". The bell already shows any notification with its link.
 - `utils/moderation-reports.js` (tests in `utils/moderation-reports.test.js`): builds the report request (site-path links only, no user id) and the error messages.
 - `components/moderation/ReportButton.js`: the report button. `pages/portal/staff/moderation/index.js`: the moderation page.
 - `utils/moderators.js` (tests in `utils/moderators.test.js`): moderator list helpers and messages. `pages/portal/staff/moderators/index.js`: the moderators screen.
-
-## Gaps that are not fixed yet
-
-The private user details endpoints still trust a user id in the query string, and the username reserve and update endpoints have no
-authorization. See the API doc. They need their own story.
+- `pages/join/index.js`, `pages/join/user/index.js`, `pages/portal/user/index.js`, `pages/portal/user/profile/index.js`: load private user data on the server with the session token (`fetchJsonWithSession` in `utils/venue-form.js`).
 
 ## Deployment notes
 
+- **Private user data (#509):** deploy the API and the website together. If the API is deployed first, the four server-side pages above (portal home, profile, join, join/user) would be refused until the website is updated, and an already registered user could be asked to register again.
+- Those pages and the `/api` proxy read the plain session cookie. A session cookie that NextAuth splits into chunks (very large sessions) is not read by either, so such a session is not recognised by these pages or the API. This is an existing limitation; three existing tests in `utils/venue-form.test.js` already fail for it.
 - Access to the report API is now limited to users flagged Moderator. Before deploying, run the two queries in the API doc to see who loses
   access (staff without the flag) and who cannot take actions (moderators without a staff record).
 - Make sure at least one person is a moderator (or holds the admin role) before deploying, because the role can no longer be set from a profile.

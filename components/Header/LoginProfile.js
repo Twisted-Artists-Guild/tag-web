@@ -640,7 +640,7 @@ export default function LoginProfile({
 
         const [artistResponse, userResponse, vendorLinksResponse, venueLinksResponse] = await Promise.all([
           fetch(`/api/linker_usertoartist/byUserID/${session.user.id}`),
-          fetch(`/api/user-details/${session.user.id}/private?viewerUserId=${encodeURIComponent(String(session.user.id))}`),
+          fetch(`/api/user-details/${session.user.id}/private`),
           fetch(`/api/linker_vendortouser`),
           fetch(`/api/linker_usertovenue/byUserID/${session.user.id}`),
         ])

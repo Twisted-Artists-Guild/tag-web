@@ -457,9 +457,9 @@ export async function getServerSideProps(context) {
 			}
 
 			const [user, preference, privacy, settings, registeredArtists, vendorLinksRaw, linkedVenuesRaw] = await Promise.all([
-				fetchJsonOrNull(`/user-details/${userId}/private?viewerUserId=${encodeURIComponent(String(userId))}`),
+				fetchJsonWithSession({ req: context.req, path: `/user-details/${userId}/private`, fetchApi: serverFetch }),
 				fetchJsonOrNull(`/userpreference/${userId}`),
-				fetchJsonOrNull(`/userprivacy/by-user/${userId}?viewerUserId=${encodeURIComponent(String(userId))}`),
+				fetchJsonWithSession({ req: context.req, path: `/userprivacy/by-user/${userId}`, fetchApi: serverFetch }),
 				fetchJsonOrNull(`/usersettings/${userId}`),
 				fetchJsonOrNull(`/linker_usertoartist/byUserID/${userId}`),
 				fetchJsonOrNull(`/linker_vendortouser`),
