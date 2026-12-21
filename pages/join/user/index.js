@@ -9,6 +9,7 @@ import {
   setUserRegistrationProgress,
 } from "@/utils/onboarding/userWorkflow";
 import serverFetch from "@/libs/serverFetch"
+import { fetchJsonWithSession } from "@/utils/venue-form";
 
 function getRequestOrigin(req) {
   const forwardedProto = String(req?.headers?.["x-forwarded-proto"] || "").split(",")[0].trim();
@@ -231,9 +232,9 @@ export async function getServerSideProps(context) {
 
   if (!routeUsername && resolvedUserId > 0) {
     try {
-      const response = await serverFetch(`/user-details/${resolvedUserId}/private?viewerUserId=${resolvedUserId}`);
-      if (response.ok) {
-        const userData = await response.json();
+      // The API reads who is asking from the session token, so it is sent with the call.
+      const userData = await fetchJsonWithSession({ req: context.req, path: `/user-details/${resolvedUserId}/private`, fetchApi: serverFetch });
+      if (userData) {
         routeUsername = String(userData?.username || userData?.Username || "").trim().toLowerCase();
       }
     } catch {
