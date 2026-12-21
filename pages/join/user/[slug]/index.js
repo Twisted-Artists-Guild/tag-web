@@ -335,7 +335,7 @@ export default function JoinUserSlugPage({
         userID: privacyForm.userID || resolvedUserId,
       };
 
-      const response = await fetch(`/api/userprivacy/${privacyForm.userPrivacyID}?viewerUserId=${encodeURIComponent(String(resolvedUserId))}`, {
+      const response = await fetch(`/api/userprivacy/${privacyForm.userPrivacyID}`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
@@ -675,7 +675,7 @@ export async function getUserJoinServerProps(context, routeSlug = null) {
   if (normalizedRouteSlug) {
     try {
       const response = viewerUserId > 0
-        ? await fetch(`/api/user-details/by-username/${encodeURIComponent(normalizedRouteSlug)}/private?viewerUserId=${viewerUserId}`)
+        ? await fetch(`/api/user-details/by-username/${encodeURIComponent(normalizedRouteSlug)}/private`)
         : await fetch(`/api/user-details/by-username/${encodeURIComponent(normalizedRouteSlug)}`);
       if (response.ok) {
         userData = await response.json();
@@ -689,7 +689,7 @@ export async function getUserJoinServerProps(context, routeSlug = null) {
   if (!userData && userId > 0) {
     try {
       const response = viewerUserId > 0
-        ? await fetch(`/api/user-details/${userId}/private?viewerUserId=${viewerUserId}`)
+        ? await fetch(`/api/user-details/${userId}/private`)
         : await fetch(`/api/user-details/${userId}`);
       if (response.ok) {
         userData = await response.json();
@@ -719,7 +719,7 @@ export async function getUserJoinServerProps(context, routeSlug = null) {
     }
 
     try {
-      const privacyResponse = await fetch(`/api/userprivacy/by-user/${userId}?viewerUserId=${encodeURIComponent(String(viewerUserId || userId))}`);
+      const privacyResponse = await fetch(`/api/userprivacy/by-user/${userId}`);
       if (privacyResponse.ok) {
         userPrivacy = await privacyResponse.json();
       }
