@@ -58,6 +58,13 @@ test('a moderation notice keeps its portal link and label', () => {
   assert.deepEqual([n.label, n.href, n.eventId, n.read], ['Moderation', '/portal/staff/moderation', null, false])
 })
 
+test('the handled and reviewed notices have their own labels and links', () => {
+  assert.equal(kindLabel('ContentReportHandled'), 'Moderation')
+  assert.equal(kindLabel('ContentReportReviewed'), 'Report update')
+  const reviewed = normalizeEventNotification(raw({ Kind: 'ContentReportReviewed', Title: 'Your report was reviewed', Url: '/portal/user', Pinned: false, HighPriority: false, EventID: null }))
+  assert.deepEqual([reviewed.label, reviewed.href], ['Report update', '/portal/user'])
+})
+
 test('a list drops rows without an id or title, and a bad response is safe', () => {
   const data = normalizeEventNotifications({ UnreadCount: 2, Items: [raw(), raw({ UserNotificationID: null }), raw({ UserNotificationID: 9, Title: '' }), null] })
   assert.equal(data.unreadCount, 2)

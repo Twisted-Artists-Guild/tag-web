@@ -1,20 +1,47 @@
 # Content reports and moderation
 
-Users can report content and moderators review the reports (GitHub issue #248). This page describes what the website does and how to
-test it by hand. The API rules are in the `tag-api` repo: `docs/content-reports-api.md`. It grows as the #248 stories are delivered.
+Users can report content and moderators review the reports (GitHub issue #248). This page describes everything the website does for this
+feature and how to test it by hand. The API rules are in the `tag-api` repo: `docs/content-reports-api.md`.
 
-## What it does so far (story #504)
+## Summary of the feature
+
+| Story | What it adds |
+|---|---|
+| #504 | The report API needs sign-in. Only moderators can read and handle reports. The reporter and moderator come from the sign-in, never from the request. |
+| #505 | The moderator role can only be granted or removed on `/portal/staff/moderators`, with an audit trail. Profile editing can no longer set it. |
+| #507 | When someone reports content, every moderator (except the reporter) gets a notification to go and review it. |
+| #508 | When a report is resolved or dismissed, the person who reported it is told it was reviewed, and the other moderators are told it was handled. |
+| #506 | Deferred: an on-shift and off-shift toggle. There is no on-shift flag, so all moderators are notified. |
+
+## Who can do what
 
 | Who | What they can do |
 |---|---|
-| Any signed-in user | Report content with the flag button on listing, artist, venue, feed post and blog cards. The page they were on is saved with the report. |
-| A moderator (user flagged Moderator) | Open `/portal/staff/moderation`, filter and read reports, add notes, take actions and change a report's status. |
+| Any signed-in user | Report content with the flag button on listing, artist, venue, feed post and blog cards. The page they were on is saved with the report. They are told when it has been reviewed. |
+| A moderator (user flagged Moderator) | Open `/portal/staff/moderation`, filter and read reports, add notes, take actions and change a report's status. Gets a notification for each new report and each handled one. |
+| A moderator or admin | Grant and remove the moderator role on `/portal/staff/moderators`. |
 | Anyone else | Cannot see reports or moderation tools. The moderation page says their account does not have moderator access. |
 
 The browser never says *who* is reporting or *who* is moderating: the server takes both from the sign-in token. Moderation actions are
 recorded against the moderator's own staff record, so a moderator needs an **active staff record** as well as the Moderator flag.
 
-## How to test
+## End-to-end walkthrough
+
+A quick pass through the whole feature. The detailed tests per story follow below.
+
+You need: **Reporter** (ordinary user), **Moderator A** and **Moderator B** (Moderator flag and an active staff record), and **Other**
+(ordinary user). Restart the API. No database script is needed.
+1. **Report:** as Reporter, report a listing with the flag button. A confirmation appears.
+2. **Moderators are told:** sign in as Moderator A and Moderator B. Each bell shows "New content report to review". Reporter and Other have nothing new.
+3. **Review:** as Moderator A, click the notice and open the report on `/portal/staff/moderation`. Add a note, then **Dismiss** the report.
+4. **Reporter is told:** sign in as Reporter. The bell shows "Your report was reviewed" with no moderator name, note or outcome.
+5. **Moderators are told it was handled:** Moderator B's bell shows "Content report handled: A Listing report was dismissed". Moderator A, who did it, gets nothing new.
+6. **No repeat:** changing the status again (for example Dismissed to Resolved) notifies nobody.
+7. **Reopen:** set the report to Under review and then Resolved again. The reporter and Moderator B get new notices for this second hand-over.
+8. **Access:** as Other, `/portal/staff/moderation` shows the no-access message and `fetch('/api/ContentReport').then(r=>r.status)` returns 404.
+9. **Moderators screen:** as Moderator A, open `/portal/staff/moderators`, make Other a moderator, check Other can now open the moderation page and gets notices for new reports, then remove the role.
+
+## Detailed tests: reporting and moderating (story #504)
 
 You need three accounts: **Reporter** (an ordinary user), **Moderator** (Moderator flag set and an active staff record) and **Other**
 (an ordinary user). Restart the API first. No database script is needed.
@@ -96,6 +123,29 @@ You need **Reporter**, two moderators **Moderator A** and **Moderator B**, and *
 6. Report the same item twice as Reporter. Expected: each report notifies the moderators once, so each moderator ends up with two notices.
 7. A banned moderator (membership banned) gets nothing.
 8. With a moderator signed in on another browser, file a report. Expected: their bell updates without reloading.
+
+## Handled-report notifications (story #508)
+
+When a report moves from open to **Resolved** or **Dismissed**, whether through a moderation action or by changing its status:
+- the person who reported it gets "Your report was reviewed". The text is the same for every outcome and never includes the moderator's
+  name, their notes or what was decided. It links to their own portal, because the reported content may have been removed.
+- every other moderator gets "Content report handled" saying a report of that type was resolved or dismissed, linking to the moderation portal.
+- the moderator who did it gets nothing, and a moderator who made the report is only told that it was reviewed.
+
+Only the move from open to finished counts. Notes, escalation, assigning someone, changing priority or repeating a final status tell nobody.
+A report that is reopened and handled again notifies again. Failure to notify never stops the moderation change from being saved.
+
+### Test: handled reports
+Use the same accounts as above.
+1. As **Reporter**, report something. As **Moderator A**, open it on `/portal/staff/moderation` and add a note with the text "secret note". Expected: no new notices (a note is not a hand-over).
+2. As Moderator A, click **Dismiss**. Check the database:
+   `SELECT "UserID","Kind","Title","Body","Url" FROM "UserNotifications" WHERE "Kind" IN ('ContentReportReviewed','ContentReportHandled') ORDER BY 1;`
+   Expected: one `ContentReportReviewed` row for Reporter, one `ContentReportHandled` row for Moderator B, none for Moderator A, Other or banned moderators, and no "secret note" or moderator name in any text.
+3. Sign in as Reporter: the bell shows "Your report was reviewed". As Moderator B: "Content report handled".
+4. As Moderator A, set the same report to Resolved. Expected: no new notices (it was already finished).
+5. Set it to Under review (nothing), then to Resolved again. Expected: a new pair of notices, because it was reopened and handled again.
+6. As Moderator A, take **Escalate** or **Add Note** on another report. Expected: nothing is sent.
+7. File a report **as Moderator A** and then dismiss it as Moderator B. Expected: Moderator A gets "Your report was reviewed" and not the "handled" one.
 
 ## Code
 
