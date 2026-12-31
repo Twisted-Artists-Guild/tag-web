@@ -111,7 +111,10 @@ export default function VenueProfile({ view, gallery = { loading: false, error: 
               <ul className="divide-y divide-base-300">
                 {view.events.map((event) => (
                   <li key={event.id} className="py-2">
-                    <p className="font-medium break-words">{event.title}</p>
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-medium break-words">{event.title}</p>
+                      <FavoriteButton targetType="Event" targetId={event.id} label={event.title} />
+                    </div>
                     <p className="text-sm text-base-content/70">
                       {event.when ? <time dateTime={event.startTime}>{event.when}</time> : null}
                       {event.when && event.artistName ? " · " : null}
