@@ -28,6 +28,8 @@ const KIND_LABELS = {
   ContentReportNew: 'Moderation',
   ContentReportHandled: 'Moderation',
   ContentReportReviewed: 'Report update',
+  FriendRequestReceived: 'Friends',
+  FriendRequestAccepted: 'Friends',
 }
 
 export function kindLabel(kind) {

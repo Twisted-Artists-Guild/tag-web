@@ -65,6 +65,12 @@ test('the handled and reviewed notices have their own labels and links', () => {
   assert.deepEqual([reviewed.label, reviewed.href], ['Report update', '/portal/user'])
 })
 
+test('friend notices are labelled Friends and open the Friends page', () => {
+  for (const kind of ['FriendRequestReceived', 'FriendRequestAccepted']) assert.equal(kindLabel(kind), 'Friends', kind)
+  const received = normalizeEventNotification(raw({ Kind: 'FriendRequestReceived', Title: 'New friend request', Body: 'Ann sent you a friend request.', Url: '/portal/user/friends', Pinned: false, HighPriority: false, EventID: null }))
+  assert.deepEqual([received.label, received.href, received.eventId], ['Friends', '/portal/user/friends', null])
+})
+
 test('a list drops rows without an id or title, and a bad response is safe', () => {
   const data = normalizeEventNotifications({ UnreadCount: 2, Items: [raw(), raw({ UserNotificationID: null }), raw({ UserNotificationID: 9, Title: '' }), null] })
   assert.equal(data.unreadCount, 2)

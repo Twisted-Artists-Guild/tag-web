@@ -21,6 +21,7 @@ import { useCart } from "@/components/cart/CartContext"
 import { hasExplicitWarning, extractContentWarnings } from "@/components/social/ContentTags"
 import { useFavorites } from "@/components/favorites/FavoritesContext"
 import { navbarFavoriteGroups } from "@/utils/favorites"
+import { FRIENDS_PRESENCE_URL, FRIENDS_REFRESH_MS, navbarFriendRows } from "@/utils/friends"
 
 const ROWS_PER_SECTION = 6
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
@@ -49,6 +50,8 @@ export default function LeftSidebar(props) {
   const [listings, setListings] = useState(props.listings || [])
   const [favoriteGroups, setFavoriteGroups] = useState([])
   const [favoritesStatus, setFavoritesStatus] = useState("idle")
+  const [friendRows, setFriendRows] = useState([])
+  const [friendsStatus, setFriendsStatus] = useState("idle")
   const { toggleFavorite, version: favoritesVersion } = useFavorites()
   const signedIn = Boolean(session?.user)
   const [searchTerm, setSearchTerm] = useState("")
@@ -102,6 +105,35 @@ export default function LeftSidebar(props) {
       cancelled = true
     }
   }, [signedIn, favoritesVersion])
+
+  // Friends load when a member is signed in and refresh every minute while the tab is visible
+  useEffect(() => {
+    if (!signedIn) return undefined
+    let cancelled = false
+    const loadFriends = async () => {
+      if (document.visibilityState !== "visible") return
+      try {
+        const res = await fetch(FRIENDS_PRESENCE_URL, { cache: "no-store" })
+        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
+        const data = await res.json()
+        if (!cancelled) {
+          setFriendRows(navbarFriendRows(data))
+          setFriendsStatus("ready")
+        }
+      } catch (error) {
+        console.error("Error loading friends:", error)
+        if (!cancelled) setFriendsStatus("error")
+      }
+    }
+    loadFriends()
+    const timer = window.setInterval(loadFriends, FRIENDS_REFRESH_MS)
+    document.addEventListener("visibilitychange", loadFriends)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+      document.removeEventListener("visibilitychange", loadFriends)
+    }
+  }, [signedIn])
 
   // The header's search button opens this panel and focuses the field
   useEffect(() => {
@@ -157,6 +189,22 @@ export default function LeftSidebar(props) {
           ),
         })),
       })) : [],
+    },
+    {
+      id: "tag-friends-title",
+      title: "Friends",
+      seeAllHref: signedIn ? "/portal/user/friends" : undefined,
+      groups: signedIn ? [{
+        key: "friends",
+        rows: friendRows.map((friend) => ({
+          key: friend.key,
+          href: friend.href,
+          title: friend.title,
+          meta: friend.meta,
+          media: friend.media,
+          action: friend.online ? <span className="badge badge-success badge-xs" role="img" aria-label="Online" title="Online" /> : null,
+        })),
+      }] : [],
     },
     {
       id: "tag-browse-listings",
@@ -304,6 +352,13 @@ export default function LeftSidebar(props) {
           ) : null}
           {signedIn && favoritesStatus === "ready" && favoriteGroups.length === 0 ? (
             <p className="tag-panel__section text-xs text-base-content/60">No favorites yet. Tap the star on an artist, listing, venue or event to save it here.</p>
+          ) : null}
+
+          {signedIn && friendsStatus === "error" ? (
+            <p role="alert" className="tag-panel__section text-xs text-error">Could not load your friends right now. They will appear again soon.</p>
+          ) : null}
+          {signedIn && friendsStatus === "ready" && friendRows.length === 0 ? (
+            <p className="tag-panel__section text-xs text-base-content/60">No friends yet. Open a member&apos;s profile and choose Add friend.</p>
           ) : null}
 
           {sections.map((section) => {
