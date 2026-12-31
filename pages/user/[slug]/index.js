@@ -17,6 +17,8 @@ import { useEffect } from "react"
 import TagSEO from "@/components/TagSEO"
 import { useAppContext } from "@/components/Context"
 import DynamicComments, { CommentTargetType } from "@/components/social/DynamicComments"
+import FriendButton from "@/components/friends/FriendButton"
+import serverFetch from "@/libs/serverFetch"
 
 const userSections = [
 	{ id: "profile", label: "Profile" },
@@ -91,6 +93,7 @@ export default function UserProfile(props) {
 							<div className="flex-1">
 								<h1 className="text-3xl font-bold text-base-content">{displayName || "User Profile"}</h1>
 								<p className="text-lg text-base-content/70 mt-2">{username ? `@${username}` : "Published TAG user"}</p>
+								{userId ? <FriendButton targetUserId={userId} name={displayName} className="mt-4" /> : null}
 							</div>
 						</div>
 					</div>
@@ -140,7 +143,7 @@ export async function getStaticProps(context) {
 	const { slug } = context.params
 
 	try {
-		const response = await fetch(`/api/user-details/by-username/${encodeURIComponent(slug)}`)
+		const response = await serverFetch(`/user-details/by-username/${encodeURIComponent(slug)}`)
 		if (!response.ok) {
 			return { notFound: true }
 		}

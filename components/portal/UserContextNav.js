@@ -17,6 +17,12 @@ export default function UserContextNav() {
         purpose: "Edit profile details and account identity fields.",
       },
       {
+        key: "user-friends",
+        label: "Friends",
+        href: "/portal/user/friends",
+        purpose: "Friend requests and your friends.",
+      },
+      {
         key: "user-preferences",
         label: "Preferences",
         href: "/portal/user/preferences",
