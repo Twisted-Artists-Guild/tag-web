@@ -50,11 +50,12 @@ export function FavoritesProvider({ children }) {
   const isFavorite = useCallback((type, id) => signedIn && keys.has(favoriteKey(type, id)), [keys, signedIn])
 
   // Optimistic: the star changes at once and goes back if the API refuses. Returns true when the change was saved.
-  const toggleFavorite = useCallback(async (type, id) => {
+  // `desired` forces saving (true) or removing (false), for callers such as the navbar that know the intent.
+  const toggleFavorite = useCallback(async (type, id, desired) => {
     const key = favoriteKey(type, id)
     if (!key || pending.current.has(key)) return false
     pending.current.add(key)
-    const save = !keys.has(key)
+    const save = typeof desired === "boolean" ? desired : !keys.has(key)
     setKeys((current) => withFavorite(current, key, save))
     setLastError(null)
     try {

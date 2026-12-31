@@ -3,9 +3,10 @@ import test from 'node:test'
 import {
   favoriteKey,
   favoriteKeysFromList,
-  favoriteLabel,
   favoriteRequest,
   favoritesErrorMessage,
+  favoriteLabel,
+  navbarFavoriteGroups,
   withFavorite,
 } from './favorites.js'
 
@@ -60,4 +61,41 @@ test('favoriteLabel names the item for screen readers', () => {
   assert.equal(favoriteLabel('Blue Vase', false), 'Add Blue Vase to favorites')
   assert.equal(favoriteLabel('Blue Vase', true), 'Remove Blue Vase from favorites')
   assert.equal(favoriteLabel('', false), 'Add to favorites')
+})
+
+test('navbarFavoriteGroups builds ordered groups and skips empty ones', () => {
+  const groups = navbarFavoriteGroups({
+    artists: [{ targetType: 'Artist', targetId: 1, label: ' Ann ', href: '/artists/ann', imageUrl: 'https://img.example/a.png' }],
+    listings: [],
+    venues: [{ targetType: 'Venue', targetId: 2, label: 'Hall', href: '/venue/hall', imageUrl: null }],
+    events: [{ targetType: 'Event', targetId: 3, label: 'Show', href: '/events/show', imageUrl: '/pics/s.png' }],
+  })
+  assert.deepEqual(groups.map((group) => group.key), ['artists', 'venues', 'events'])
+  assert.equal(groups[0].title, 'Artists')
+  assert.deepEqual(groups[0].rows[0], {
+    key: 'Artist:1',
+    targetType: 'Artist',
+    targetId: 1,
+    href: '/artists/ann',
+    title: 'Ann',
+    media: { kind: 'avatar', src: 'https://img.example/a.png' },
+  })
+  assert.equal(groups[1].rows[0].media.src, '')
+  assert.equal(groups[2].rows[0].media.src, '/pics/s.png')
+})
+
+test('navbarFavoriteGroups drops unsafe or incomplete items and survives bad input', () => {
+  const groups = navbarFavoriteGroups({
+    artists: [
+      { targetType: 'Artist', targetId: 1, label: 'Bad link', href: 'https://evil.example' },
+      { targetType: 'Artist', targetId: 2, label: 'Protocol relative', href: '//evil.example' },
+      { targetType: 'Artist', targetId: 3, label: '', href: '/artists/x' },
+      { targetType: 'Artist', targetId: 4, label: 'Script image', href: '/artists/y', imageUrl: 'javascript:alert(1)' },
+    ],
+  })
+  assert.equal(groups.length, 1)
+  assert.deepEqual(groups[0].rows.map((row) => row.targetId), [4])
+  assert.equal(groups[0].rows[0].media.src, '')
+  assert.deepEqual(navbarFavoriteGroups(null), [])
+  assert.deepEqual(navbarFavoriteGroups({ artists: 'nope' }), [])
 })

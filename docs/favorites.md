@@ -3,7 +3,7 @@
 GitHub feature #142. Members save artists, listings, venues and events with a star, and see them in the left navbar. The API side
 (endpoints, rules, database) is in the `tag-api` repo: `docs/favorites-api.md`.
 
-This page grows story by story. It currently covers the star on artist, listing, venue and event cards (stories #522 and #523).
+This page grows story by story. It currently covers the star on cards and pages (stories #522 and #523) and the navbar list (story #524).
 
 ## 1. How it works
 
@@ -12,6 +12,7 @@ This page grows story by story. It currently covers the star on artist, listing,
 - Clicking a star changes it **at once** (optimistic). If the API refuses, the star goes back and a short red message appears next to it for five seconds.
 - A signed-out member who clicks a star is sent to sign-in and brought back to the same page.
 - Signing out hides all saved stars.
+- The **left navbar** (browse panel, "Your favorites") shows the member's real favorites, grouped **Artists, Art listings, Venues, Events**, newest first (up to 20 per group). It loads when the member is signed in and reloads each time a star is changed anywhere on the page. Events that have ended and items that are no longer public are left out (they stay saved).
 
 ## 2. Before you test
 
@@ -51,6 +52,18 @@ This page grows story by story. It currently covers the star on artist, listing,
 5. A venue that is not public (preview mode) shows **no** star. Try favoriting a draft event through the console (`POST /api/favorites` with its id): the API answers 404 (see the API doc).
 6. Check that the stars of all four types keep their state after a reload, and that signed-out visitors get the sign-in redirect on every one of them (test C).
 
+### G. The navbar list (story #524)
+Open the left browse panel (the panel icon in the header, or the search button).
+1. With **no favorites**, signed in. Expected: no "Your favorites" section, and the line "No favorites yet. Tap the star on an artist, listing, venue or event to save it here."
+2. Favorite one artist, one listing, one venue and one upcoming event with the stars. Expected, with no reload: the "Your favorites" section appears with groups **Artists, Art listings, Venues, Events**, each showing the name (and picture or initials). The newest is first inside a group.
+3. Click an entry. Expected: you go to that artist, listing, venue or event page.
+4. Click the **x** on an entry. Expected: it disappears, the row is removed from `"UserFavorites"`, and that item's star on the page turns hollow. Un-starring an item on the page removes it from the panel the same way.
+5. **Ended events:** in SQL set an event you saved to the past (`UPDATE "Events" SET "EndTime" = now() - interval '1 day' WHERE "EventID" = <id>;`), reload. Expected: it is gone from the panel, but `SELECT * FROM "UserFavorites"` still has it. Put the time back afterwards.
+6. **No longer public:** unpublish a saved artist (or block it). Expected: it leaves the panel after reload and returns when it is public again.
+7. **Reload and sign-in:** reload the page and sign out/in. Expected: the list is the same; signed out, the section is hidden.
+8. **Another member:** sign in as a different user. Expected: you see only their own favorites.
+9. **Failure:** with the API stopped (or network offline), reload. Expected: the panel still opens and shows "Could not load your favorites right now...", and the rest of the panel (search, featured listings) works.
+
 ## 4. Code
 
 | Path | What it is |
@@ -61,11 +74,12 @@ This page grows story by story. It currently covers the star on artist, listing,
 | `components/cards/UnifiedCard.js` | New props `favoriteTargetType` and `favoriteTargetId` show the star in the card header. Set by `card_artist.js`, `card_listing.js` and `card_listing_small.js`. |
 | `components/venues/VenueCard.js`, `VenueProfile.js` | The venue star (card and page). |
 | `components/events/EventDiscoveryList.js`, `pages/events/[path].js` | The event star (card and page). |
+| `components/Sidebar-left.js` | The "Your favorites" section: loads `GET /api/favorites/seed-navbar`, reloads when `version` changes, removes through `toggleFavorite(type, id, false)`. |
 
 Tests: `node --test utils/favorites.test.js`.
 
 ## 5. Known limits (so far)
 
-- The navbar list comes in story #524.
 - The event calendar view and events shown inside other pages (for example an artist's page) have no star yet.
+- The navbar shows at most 20 items per group; older ones stay saved.
 - Cards without a numeric id (for example an artist object that only has a path) show no star.

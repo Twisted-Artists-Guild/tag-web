@@ -64,3 +64,33 @@ export function favoriteLabel(name, saved) {
     ? `Remove${subject ? ` ${subject}` : ''} from favorites`
     : `Add${subject ? ` ${subject}` : ''} to favorites`
 }
+
+const NAVBAR_GROUPS = [
+  { key: 'artists', title: 'Artists', media: 'avatar' },
+  { key: 'listings', title: 'Art listings', media: 'thumb' },
+  { key: 'venues', title: 'Venues', media: 'avatar' },
+  { key: 'events', title: 'Events', media: 'thumb' },
+]
+
+// Only site paths are used as links, and only web addresses or site paths as images.
+const isSitePath = (value) => typeof value === 'string' && value.startsWith('/') && !value.startsWith('//')
+const isImageSource = (value) => typeof value === 'string' && (isSitePath(value) || /^https?:\/\//i.test(value))
+
+// Turns the answer of GET /api/favorites/seed-navbar into the groups the left sidebar shows. Empty groups are kept out.
+export function navbarFavoriteGroups(data) {
+  return NAVBAR_GROUPS.map((group) => ({
+    key: group.key,
+    title: group.title,
+    media: group.media,
+    rows: (Array.isArray(data?.[group.key]) ? data[group.key] : [])
+      .filter((item) => favoriteKey(item?.targetType, item?.targetId) && isSitePath(item?.href) && String(item?.label ?? '').trim())
+      .map((item) => ({
+        key: favoriteKey(item.targetType, item.targetId),
+        targetType: item.targetType,
+        targetId: Number(item.targetId),
+        href: item.href,
+        title: String(item.label).trim(),
+        media: { kind: group.media, src: isImageSource(item.imageUrl) ? item.imageUrl : '' },
+      })),
+  })).filter((group) => group.rows.length > 0)
+}
