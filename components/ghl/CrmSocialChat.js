@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react"
 import { useSession } from "next-auth/react"
+import useCurrentUserAvatar from "@/hooks/useCurrentUserAvatar"
 import DirectMessages from "@/components/social/DirectMessages"
 
 /** Maps GHL lastMessageType to a human-readable channel label */
@@ -72,13 +73,15 @@ export default function CrmSocialChat() {
   const [msgLoading, setMsgLoading] = useState(false)
   const [msgError, setMsgError] = useState(null)
 
+  const userAvatar = useCurrentUserAvatar()
+
   // Current staff user shaped for DirectMessages
   const currentUser = session?.user
     ? {
         id: session.user.id || session.user.email,
         username: session.user.email,
         displayName: session.user.name || session.user.email,
-        avatarUrl: session.user.image || "/images/default-avatar.png",
+        avatarUrl: userAvatar,
         isAdmin: false,
       }
     : null

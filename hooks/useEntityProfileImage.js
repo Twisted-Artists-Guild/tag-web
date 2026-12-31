@@ -94,6 +94,17 @@ if (typeof window !== 'undefined') {
 export function useEntityImage(entityType, entityId, imageKind = 'profile') {
   const key = buildCacheKey(entityType, entityId, imageKind)
   const [result, setResult] = useState({ key: null, url: '' })
+  const [version, setVersion] = useState(0)
+
+  // A new profile picture was uploaded: look the picture up again.
+  useEffect(() => {
+    if (!key) return undefined
+    const handleUpdated = (event) => {
+      if (buildCacheKey(event.detail?.entityType, event.detail?.entityId, 'profile') === key) setVersion((current) => current + 1)
+    }
+    window.addEventListener('entity-profile-picture-updated', handleUpdated)
+    return () => window.removeEventListener('entity-profile-picture-updated', handleUpdated)
+  }, [key])
 
   useEffect(() => {
     if (!key) return undefined
@@ -107,7 +118,7 @@ export function useEntityImage(entityType, entityId, imageKind = 'profile') {
     return () => {
       cancelled = true
     }
-  }, [key])
+  }, [key, version])
 
   if (!key) return ''
   return result.key === key ? result.url : (resolvedImages.get(key) || '')
