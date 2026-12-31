@@ -11,6 +11,7 @@
 
 import TagSEO from "@/components/TagSEO"
 import TicketPurchasePanel from "@/components/events/TicketPurchasePanel"
+import FavoriteButton from "@/components/favorites/FavoriteButton"
 import serverFetch from "@/libs/serverFetch"
 import { normalizeTicketTypes } from "@/utils/event-ticket-types"
 import { normalizeOccurrences } from "@/utils/event-recurrence"
@@ -33,7 +34,10 @@ export default function PublicEventPage({ event, types, dates, dated }) {
         <article className="card bg-base-100 border border-base-300 shadow">
           <div className="card-body gap-3">
             {event.venueName ? <p className="text-xs uppercase tracking-widest text-base-content/50">{event.venueName}</p> : null}
-            <h1 className="text-3xl font-bold">{event.title}</h1>
+            <div className="flex items-start justify-between gap-2">
+              <h1 className="text-3xl font-bold">{event.title}</h1>
+              <FavoriteButton targetType="Event" targetId={event.id} label={event.title} />
+            </div>
             <p className="text-base-content/80">{formatEventWhen(event.startTime) || "Date to be announced"}</p>
             {event.minimumAge > 0 ? <p className="text-sm text-base-content/70">Ages {event.minimumAge} and up</p> : null}
             {event.description ? <p className="whitespace-pre-line">{event.description}</p> : null}

@@ -11,6 +11,7 @@
 
 import Link from "next/link"
 import ReportButton from "@/components/moderation/ReportButton"
+import FavoriteButton from "@/components/favorites/FavoriteButton"
 import useEntityLogo from "@/components/cards/useEntityLogo"
 
 function Chips({ label, items, hrefFor }) {
@@ -74,6 +75,7 @@ export default function VenueProfile({ view, gallery = { loading: false, error: 
         </div>
         <div className="flex items-center gap-2">
           <Link href="/venues" className="btn btn-sm btn-outline">All venues</Link>
+          {view.isPublic ? <FavoriteButton targetType="Venue" targetId={view.venueId} label={view.name} /> : null}
           {view.isPublic ? <ReportButton targetType="Venue" targetId={view.venueId} targetURL={`/venue/${view.slug}`} variant="text" /> : null}
         </div>
       </header>
