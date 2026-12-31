@@ -1,6 +1,8 @@
 // Friends (feature #265): how the signed-in member is connected to one other member, and the actions that change it.
 // The API takes the member from the sign-in, so only the OTHER member's id is ever sent from the browser.
 
+import { presenceLabel } from './presence.js'
+
 export const FRIENDS_API = '/api/friends'
 export const FRIEND_ACTIONS = ['request', 'accept', 'reject', 'cancel', 'remove']
 
@@ -59,6 +61,24 @@ export function friendName(item) {
 export function friendProfileHref(item) {
   const username = String(item?.username ?? '').trim()
   return username ? `/user/${encodeURIComponent(username)}` : ''
+}
+
+export const FRIENDS_PRESENCE_URL = `${FRIENDS_API}/presence?limit=20`
+export const FRIENDS_REFRESH_MS = 60 * 1000
+
+// Rows for the "Friends" group of the left navbar, in the order the API returned them (online first). Items without a valid
+// member id are dropped; a friend with no profile link opens the Friends page instead.
+export function navbarFriendRows(list, now = Date.now()) {
+  return (Array.isArray(list) ? list : [])
+    .filter((item) => validId(item?.userId))
+    .map((item) => ({
+      key: `Friend:${item.userId}`,
+      href: friendProfileHref(item) || '/portal/user/friends',
+      title: friendName(item),
+      online: item.online === true,
+      meta: presenceLabel(item, now),
+      media: { kind: 'avatar', src: '' },
+    }))
 }
 
 // What the button shows for each relationship. `confirm` asks before a step that is hard to undo.

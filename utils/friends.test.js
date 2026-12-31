@@ -1,6 +1,24 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { friendControls, friendListUrl, friendName, friendProfileHref, friendRequest, friendsErrorMessage, friendStatusUrl, pageCount, statusAfter } from './friends.js'
+import { friendControls, friendListUrl, friendName, friendProfileHref, friendRequest, friendsErrorMessage, friendStatusUrl, navbarFriendRows, pageCount, statusAfter } from './friends.js'
+
+test('navbarFriendRows keeps the API order, links to profiles and labels presence', () => {
+  const now = Date.parse('2026-01-01T12:00:00Z')
+  const rows = navbarFriendRows([
+    { userId: 2, username: 'ben', displayName: 'Ben B', online: true, lastSeenAt: '2026-01-01T11:59:00Z' },
+    { userId: 3, username: 'cat', displayName: 'Cat', online: false, lastSeenAt: '2026-01-01T11:50:00Z' },
+    { userId: 4, username: '', displayName: 'No handle', online: false, lastSeenAt: null },
+    { userId: 'x', username: 'bad' },
+    null,
+  ], now)
+  assert.deepEqual(rows.map((row) => row.key), ['Friend:2', 'Friend:3', 'Friend:4'])
+  assert.deepEqual(rows.map((row) => row.online), [true, false, false])
+  assert.deepEqual(rows.map((row) => row.meta), ['Online', 'Last seen 10 minutes ago', ''])
+  assert.equal(rows[0].href, '/user/ben')
+  assert.equal(rows[2].href, '/portal/user/friends')
+  assert.equal(rows[0].title, 'Ben B')
+  assert.deepEqual(navbarFriendRows(undefined), [])
+})
 
 test('friendListUrl builds a safe paged address for each list', () => {
   assert.equal(friendListUrl('friends'), '/api/friends?page=1&pageSize=10')

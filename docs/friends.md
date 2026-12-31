@@ -3,7 +3,7 @@
 GitHub feature #265. Members send, accept and manage friend requests. The API side (endpoints, rules, database) is in the `tag-api`
 repo: `docs/friends-api.md`.
 
-This page grows story by story. It currently covers the Add friend button on profiles (#532), the Friends page (#533), friend notifications (#534) and presence (#535).
+This page grows story by story. It currently covers the Add friend button on profiles (#532), the Friends page (#533), friend notifications (#534), presence (#535) and the navbar list (#536).
 
 ## 1. How it works
 
@@ -98,6 +98,18 @@ Run `tag-api\sql_scripts\450_user_last_seen.sql` on your local database first (s
 8. **Privacy:** `fetch('/api/user-details/by-username/<B username>').then(r=>r.json())` and `fetch('/api/user-details/<B id>').then(r=>r.json())` must **not** contain `lastSeenAt`.
 9. **Banned:** set B's `MembershipBanned` to true. Expected: B's heartbeat answers 404, and A no longer sees B. Undo it afterwards.
 
+### K. Friends in the left navbar (story #536)
+Open the left browse panel (the panel icon in the header, or the search button) as A. A and B are friends.
+1. With **no friends**, signed in. Expected: no "Friends" section, and the line "No friends yet. Open a member's profile and choose Add friend."
+2. Make A and B friends and keep B active (a page open in B's browser). Expected: within about a minute, with no reload, a **Friends** section appears in A's panel (between "Your favorites" and "Featured listings") with B's name, a green dot and the text "Online". The heading has **See all**, which opens `/portal/user/friends`.
+3. Click B's name. Expected: B's profile opens (`/user/<username>`).
+4. **Order:** add two more friends, one seen 10 minutes ago and one never seen (`UPDATE "Users" SET "LastSeenAt" = now() - interval '10 minutes' WHERE "UserID" = <C id>;`). Expected: online friends first, then the most recently seen, then those never seen; offline friends show "Last seen 10 minutes ago" and no dot; never-seen friends show no text.
+5. **Refresh:** close B's browser and wait about 6 minutes. Expected: B's dot disappears and "Last seen N minutes ago" appears without reloading A's page (the panel refreshes every minute while A's tab is visible).
+6. **Hidden tab:** switch A to another tab for several minutes. Expected: no requests to `/api/friends/presence` while hidden (Network tab), and one as soon as you return.
+7. **Cap:** the panel shows at most 20 friends.
+8. **Members who are not friends** (pending requests, rejected requests) never appear. **Banned or hidden** friends never appear.
+9. **Signed out:** the section is gone. **Failure:** stop the API and reload. Expected: the panel still opens, shows "Could not load your friends right now...", and Favorites, search and featured listings still work.
+
 ## 4. Code
 
 | Path | What it is |
@@ -107,6 +119,7 @@ Run `tag-api\sql_scripts\450_user_last_seen.sql` on your local database first (s
 | `components/friends/FriendList.js` | One paged list of the Friends page (friends, incoming or outgoing). Friends show an Online / Last seen badge. |
 | `components/friends/PresenceHeartbeat.js` | Mounted in `pages/_app.js`. Sends the heartbeat every minute while signed in and the tab is visible. |
 | `utils/presence.js` (+ `.test.js`) | When to send a heartbeat and the Online / Last seen label. |
+| `components/Sidebar-left.js` | The **Friends** group: loads `GET /api/friends/presence?limit=20`, refreshes every minute while the tab is visible, shows a green dot for online friends. |
 | `pages/portal/user/friends/index.js` | The Friends page (signed-in members only, checked on the server). |
 | `components/portal/UserContextNav.js` | The **Friends** navigation entry. |
 | `pages/user/[slug]/index.js` | Shows the control; loads the member with `serverFetch`. |
@@ -117,5 +130,5 @@ Tests: `node --test utils/friends.test.js utils/presence.test.js`.
 
 - Only members with a published, non-hidden profile can be reached from a profile page, and members with a hidden profile cannot send requests.
 - Online means "a heartbeat in the last 5 minutes", so a member can show online for up to 5 minutes after closing the site. There is no way to hide your online status yet.
-- The navbar list of online friends comes in story #536.
+- The navbar list refreshes once a minute, not in real time.
 - The member directory (`/user`) still uses a relative server fetch and shows no members; it was not part of this story.
