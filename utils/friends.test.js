@@ -1,6 +1,31 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { friendControls, friendRequest, friendsErrorMessage, friendStatusUrl, statusAfter } from './friends.js'
+import { friendControls, friendListUrl, friendName, friendProfileHref, friendRequest, friendsErrorMessage, friendStatusUrl, pageCount, statusAfter } from './friends.js'
+
+test('friendListUrl builds a safe paged address for each list', () => {
+  assert.equal(friendListUrl('friends'), '/api/friends?page=1&pageSize=10')
+  assert.equal(friendListUrl('incoming', 3, 5), '/api/friends/requests/incoming?page=3&pageSize=5')
+  assert.equal(friendListUrl('outgoing', 0, 5000), '/api/friends/requests/outgoing?page=1&pageSize=100')
+  assert.equal(friendListUrl('friends', 'x', 'y'), '/api/friends?page=1&pageSize=10')
+  assert.throws(() => friendListUrl('everyone'))
+})
+
+test('pageCount is at least one page', () => {
+  assert.equal(pageCount(0), 1)
+  assert.equal(pageCount(10), 1)
+  assert.equal(pageCount(11), 2)
+  assert.equal(pageCount(95, 10), 10)
+  assert.equal(pageCount(undefined), 1)
+})
+
+test('friendName and friendProfileHref handle missing data', () => {
+  assert.equal(friendName({ userId: 3, username: 'cat', displayName: ' Cat C ' }), 'Cat C')
+  assert.equal(friendName({ userId: 3, username: 'cat', displayName: '' }), 'cat')
+  assert.equal(friendName({ userId: 3 }), 'Member 3')
+  assert.equal(friendProfileHref({ username: 'cat lover' }), '/user/cat%20lover')
+  assert.equal(friendProfileHref({ username: ' ' }), '')
+  assert.equal(friendProfileHref(null), '')
+})
 
 test('friendStatusUrl needs a valid member id', () => {
   assert.equal(friendStatusUrl(7), '/api/friends/status/7')

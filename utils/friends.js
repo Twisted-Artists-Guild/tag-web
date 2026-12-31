@@ -33,6 +33,34 @@ export function statusAfter(action) {
   return STATUS_AFTER[action] ?? 'None'
 }
 
+export const FRIEND_LIST_KINDS = { friends: FRIENDS_API, incoming: `${FRIENDS_API}/requests/incoming`, outgoing: `${FRIENDS_API}/requests/outgoing` }
+export const FRIEND_PAGE_SIZE = 10
+
+// The address of one page of a list: friends, incoming requests or outgoing requests.
+export function friendListUrl(kind, page = 1, pageSize = FRIEND_PAGE_SIZE) {
+  const base = FRIEND_LIST_KINDS[kind]
+  if (!base) throw new Error('Unknown friend list.')
+  const safePage = Math.max(1, Math.floor(Number(page)) || 1)
+  const safeSize = Math.min(100, Math.max(1, Math.floor(Number(pageSize)) || FRIEND_PAGE_SIZE))
+  return `${base}?page=${safePage}&pageSize=${safeSize}`
+}
+
+export function pageCount(total, pageSize = FRIEND_PAGE_SIZE) {
+  const size = Math.max(1, Number(pageSize) || FRIEND_PAGE_SIZE)
+  return Math.max(1, Math.ceil((Number(total) || 0) / size))
+}
+
+// A member's name for display: the display name, else the username, else a plain fallback.
+export function friendName(item) {
+  return String(item?.displayName ?? '').trim() || String(item?.username ?? '').trim() || `Member ${item?.userId ?? ''}`.trim()
+}
+
+// Their public profile, or '' when they have no username to link to.
+export function friendProfileHref(item) {
+  const username = String(item?.username ?? '').trim()
+  return username ? `/user/${encodeURIComponent(username)}` : ''
+}
+
 // What the button shows for each relationship. `confirm` asks before a step that is hard to undo.
 export function friendControls(status) {
   switch (status) {
