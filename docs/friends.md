@@ -1,9 +1,28 @@
 # Friends
 
-GitHub feature #265. Members send, accept and manage friend requests. The API side (endpoints, rules, database) is in the `tag-api`
-repo: `docs/friends-api.md`.
+GitHub feature #265 (stories #531 to #537). Members send, accept and manage friend requests, get notified, and see which friends are online.
+This page describes everything that was built, every change made in both repos, and how to test each part by hand.
 
-This page grows story by story. It currently covers the Add friend button on profiles (#532), the Friends page (#533), friend notifications (#534), presence (#535) and the navbar list (#536).
+The API side (endpoints, rules, database) is in the `tag-api` repo: `docs/friends-api.md`.
+
+## 0. Summary
+
+| Story | Repo | What it adds |
+|---|---|---|
+| #531 | API | `Friendships` table (script 449) and `api/friends`: request, accept, reject, cancel, remove, lists, status. |
+| #532 | Web | The friend control on member profiles (Add friend / Request sent / Accept or Decline / Friends). Also fixes the profile page, which always answered "not found". |
+| #533 | Web | The Friends page `/portal/user/friends` with requests for you, requests you sent and your friends. |
+| #534 | API + Web | Bell notices when someone asks to be your friend or accepts. Hidden, banned and blocked members cannot send requests. |
+| #535 | API + Web | Presence: a heartbeat stores a last-seen time (script 450); friends see Online / Last seen. |
+| #536 | Web | A **Friends** group in the left navbar, online first. |
+| #537 | Web | This guide. |
+
+| Who | Can |
+|---|---|
+| Signed-out visitor | See **Add friend** on a profile (clicking it goes to sign-in). Nothing else. |
+| Signed-in member | Ask, accept, decline, cancel and remove friends; see their own lists, notices and friends' presence. |
+| Another member | Cannot see your lists, your requests or your presence (unless you are friends: then only the presence). |
+| Hidden, banned or blocked member | Cannot send requests, cannot be asked, and never appears in anyone's lists or navbar. |
 
 ## 1. How it works
 
@@ -21,15 +40,19 @@ This page grows story by story. It currently covers the Add friend button on pro
 - A signed-out visitor sees **Add friend**; clicking it sends them to sign-in and back to the profile.
 - The profile page loads its member on the server through the backend address (`serverFetch`). Before this story that call used a relative URL and the page always answered "not found".
 - The **Friends page** (`/portal/user/friends`, also **Friends** in the user portal navigation) has three lists, each showing 10 per page with **Previous page** / **Next page**: **Requests for you** (Accept / Decline), **Requests you sent** (Cancel request) and **Your friends** (Remove friend, with a confirmation). A badge on the heading shows how many requests are waiting. Every action reloads all three lists without a page reload, and shows a green confirmation or a red error. Names link to the member's profile.
+- **Notifications:** a new request puts "New friend request" in the asked member's header bell; an acceptance puts "Friend request accepted" in the asker's bell. Declining, cancelling and removing notify nobody.
+- **Presence:** while a member is signed in and the tab is visible, the site sends a heartbeat every minute. A member counts as **online** for 5 minutes after their last heartbeat. Only accepted friends can see it: as an **Online** / **Last seen** badge on the Friends page and a green dot in the left navbar.
+- **Left navbar:** the **Friends** group (between "Your favorites" and "Featured listings") lists up to 20 friends, online first, refreshed every minute while the tab is visible.
 
 ## 2. Before you test
 
-1. Run `tag-api\sql_scripts\449_friendships.sql` on your **local** database (safe to run twice) and restart the API (story #531).
-2. Profiles are only shown for **published** members, and no local member is published by default. Publish two test members (local database only):
-   `UPDATE "Users" SET "IsPublished" = true WHERE "UserID" IN (<A id>, <B id>);`
-3. Use two browsers (or profiles) signed in as A and B. Their profiles are `/user/<their username>`.
-4. Useful check: `SELECT "FriendshipID","RequesterUserID","AddresseeUserID","Status" FROM "Friendships" ORDER BY 1 DESC;`
-   Clean up afterwards: `DELETE FROM "Friendships" WHERE "RequesterUserID" IN (<A id>, <B id>) OR "AddresseeUserID" IN (<A id>, <B id>);`
+1. Run on your **local** database, in order (each is safe to run twice): `tag-api\sql_scripts\449_friendships.sql` then `450_user_last_seen.sql`. Restart the API and the site.
+2. Profiles are only shown for **published** members, and no local member is published by default. Publish the test members (local database only):
+   `UPDATE "Users" SET "IsPublished" = true WHERE "UserID" IN (<A id>, <B id>, <C id>);`
+3. Use two browsers (or profiles) signed in as A and B (C is a third member). Their profiles are `/user/<their username>`.
+4. Useful checks: `SELECT "FriendshipID","RequesterUserID","AddresseeUserID","Status" FROM "Friendships" ORDER BY 1 DESC;`
+   Clean up afterwards: `DELETE FROM "Friendships" WHERE "RequesterUserID" IN (<A id>, <B id>, <C id>) OR "AddresseeUserID" IN (<A id>, <B id>, <C id>);`
+   and `DELETE FROM "UserNotifications" WHERE "Kind" LIKE 'Friend%' AND "UserID" IN (<A id>, <B id>, <C id>);`
 
 ## 3. Test guide
 
@@ -110,11 +133,46 @@ Open the left browse panel (the panel icon in the header, or the search button) 
 8. **Members who are not friends** (pending requests, rejected requests) never appear. **Banned or hidden** friends never appear.
 9. **Signed out:** the section is gone. **Failure:** stop the API and reload. Expected: the panel still opens, shows "Could not load your friends right now...", and Favorites, search and featured listings still work.
 
-## 4. Code
+## 4. What changed, repo by repo
+
+### tag-api
+| Change | Detail |
+|---|---|
+| `sql_scripts/449_friendships.sql` (+ `_remove`) | `"Friendships"`: requester, addressee, `Status` (Pending / Accepted), timestamps. Not-self check and a pair that is unique in either direction. Idempotent. |
+| `sql_scripts/450_user_last_seen.sql` (+ `_remove`) | Adds `"Users"."LastSeenAt"` (NULL until the first heartbeat). Idempotent. |
+| `Models/Friendship.cs`, `Configurations/FriendshipConfiguration.cs`, `Data/TAGDBContext.cs` | The model, EF configuration and `DbSet`. |
+| `Controllers/FriendsController.cs` | `api/friends`: request, accept, reject, cancel, `DELETE {userId}`, friends and request lists, `status/{userId}`, `presence`. |
+| `Controllers/FriendNotifier.cs`, `NotificationSaver.cs`, `Models/Event/UserNotification.cs` | Friend notices (two new kinds). `NotificationSaver` holds the dedupe-and-ping logic that `ModerationNotifier` also uses now. |
+| `Controllers/PresenceController.cs`, `Models/User/UserDetails.cs` | `POST api/presence/heartbeat`, the 1-minute write throttle and the 5-minute online rule. `LastSeenAt` is `[JsonIgnore]`. |
+| `tests/42`, `43`, `44` | 11 + 8 + 8 xUnit tests. The full suite is 1098 tests. |
+| `docs/friends-api.md` | API reference. |
+
+### tag-web
+| Change | Detail |
+|---|---|
+| `utils/friends.js`, `utils/presence.js` (+ tests) | Pure helpers (requests, statuses, list URLs, names, navbar rows, presence labels, heartbeat timing). |
+| `components/friends/FriendButton.js`, `FriendList.js`, `PresenceHeartbeat.js` | The profile control, a paged list, and the heartbeat (mounted in `pages/_app.js`). |
+| `pages/user/[slug]/index.js` | Shows the friend control; loads its member with `serverFetch` (it used a relative URL and always answered "not found"). |
+| `pages/portal/user/friends/index.js`, `components/portal/UserContextNav.js` | The Friends page and its navigation entry. |
+| `utils/event-notifications.js` | Labels the two friend notices **Friends**. |
+| `components/Sidebar-left.js` | The **Friends** group in the left navbar. |
+
+## 5. API used by the pages
+
+| Endpoint | Used for |
+|---|---|
+| `GET /api/friends/status/{userId}` | The state of the profile control. |
+| `POST /api/friends/request`, `accept`, `reject`, `cancel`; `DELETE /api/friends/{userId}` | The profile control and the Friends page. |
+| `GET /api/friends`, `/requests/incoming`, `/requests/outgoing` (`page`, `pageSize`) | The three lists of the Friends page. |
+| `GET /api/friends/presence?limit=20` | The left navbar group. |
+| `POST /api/presence/heartbeat` | The heartbeat. |
+| `GET /api/notifications` | The bell (existing). |
+
+## 6. Code
 
 | Path | What it is |
 |---|---|
-| `utils/friends.js` (+ `.test.js`) | Pure helpers: status URL, request builder (no caller id), optimistic status, which buttons to show, error messages. |
+| `utils/friends.js` (+ `.test.js`) | Pure helpers: status URL, request builder (no caller id), optimistic status, which buttons to show, error messages, list URLs, navbar rows. |
 | `components/friends/FriendButton.js` | The profile control. Loads `GET /api/friends/status/{id}`, runs the actions. |
 | `components/friends/FriendList.js` | One paged list of the Friends page (friends, incoming or outgoing). Friends show an Online / Last seen badge. |
 | `components/friends/PresenceHeartbeat.js` | Mounted in `pages/_app.js`. Sends the heartbeat every minute while signed in and the tab is visible. |
@@ -124,11 +182,36 @@ Open the left browse panel (the panel icon in the header, or the search button) 
 | `components/portal/UserContextNav.js` | The **Friends** navigation entry. |
 | `pages/user/[slug]/index.js` | Shows the control; loads the member with `serverFetch`. |
 
-Tests: `node --test utils/friends.test.js utils/presence.test.js`.
+## 7. Automated tests
 
-## 5. Known limits (so far)
+- Web: `node --test utils/friends.test.js utils/presence.test.js utils/event-notifications.test.js` (friends: URLs, requests, controls, names, navbar rows; presence: heartbeat timing and labels; notices: the new labels and link).
+- API (in `tag-api`): `cd tag-web-api\tag-web-api\tests; dotnet test -c Release --filter "FullyQualifiedName~FriendshipTests|FullyQualifiedName~FriendNotificationTests|FullyQualifiedName~PresenceTests"`.
+- Lint and build: `npx eslint <files>` and `npx next build`.
+
+## 8. Known limits
 
 - Only members with a published, non-hidden profile can be reached from a profile page, and members with a hidden profile cannot send requests.
 - Online means "a heartbeat in the last 5 minutes", so a member can show online for up to 5 minutes after closing the site. There is no way to hide your online status yet.
 - The navbar list refreshes once a minute, not in real time.
-- The member directory (`/user`) still uses a relative server fetch and shows no members; it was not part of this story.
+- There is no blocking, no friend limit (only 100 requests waiting at a time), and no cool-down after a declined request.
+- Only friends are in scope: collaborators, followers and wishlists (named in the issue title) are not built.
+- The member directory (`/user`) still uses a relative server fetch and shows no members; it was not part of this feature.
+
+## 9. Deployment notes
+
+- Run `sql_scripts/449_friendships.sql` and `450_user_last_seen.sql` on the target database **before** deploying the API (both idempotent). The `_remove` scripts are for local use only.
+- Deploy the API first (or together). A website without the API shows an error in the navbar group and no friend control state, and nothing else breaks; an API without the website just has unused endpoints.
+- Profiles only exist for published members, so friend requests need members with `IsPublished` set.
+- No new packages were added, so `npm audit` and `dotnet list package --vulnerable` are not required for this feature.
+
+## 10. Troubleshooting
+
+| Symptom | Likely cause |
+|---|---|
+| The profile page says "not found" | The member is not published, is hidden, or the API is down. |
+| No friend control on a profile | You are looking at your own profile, or the page is still loading your session. |
+| Clicking **Add friend** shows "Your profile must be visible to send friend requests." | Your own profile is hidden, banned or blocked. |
+| A friend never shows online | They are not signed in with a visible tab, or script 450 was not run (the heartbeat answers 500), or the API is down. |
+| Heartbeat answers `recorded:false` | Normal: it is written once a minute at most. |
+| The Friends group is missing from the navbar | You are signed out, or have no friends (the empty message shows instead). |
+| No bell notice for a request | The recipient is banned, or the API was started before the notifier was deployed. |
