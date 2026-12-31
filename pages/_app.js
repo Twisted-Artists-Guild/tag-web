@@ -20,6 +20,7 @@ import { useEffect } from "react"
 import { ApplicationInsights } from "@microsoft/applicationinsights-web"
 import { MessagingRealtimeProvider } from '@/components/messaging/MessagingRealtimeProvider'
 import { CartProvider } from "@/components/cart/CartContext"
+import { FavoritesProvider } from "@/components/favorites/FavoritesContext"
 import NoticeBar from "@/components/NoticeBar"
 
 // Flag to prevent multiple initializations across hot reloads
@@ -156,6 +157,7 @@ export default function App({ Component, pageProps: { session, sidebarProps, ...
   return (
     <SessionProvider session={session}>
       <CartProvider>
+        <FavoritesProvider>
         <MessagingRealtimeProvider>
           <NoticeBar />
 
@@ -169,6 +171,7 @@ export default function App({ Component, pageProps: { session, sidebarProps, ...
             </AppWrapper>,
           )}
         </MessagingRealtimeProvider>
+        </FavoritesProvider>
       </CartProvider>
     </SessionProvider>
   )

@@ -25,6 +25,7 @@ import { useImpressions } from "@/hooks/useImpressions"
 import { useCommentCount } from "@/hooks/useCommentCount"
 import ImpressionReactions from "@/components/social/ImpressionReactions"
 import ReportButton from "@/components/moderation/ReportButton"
+import FavoriteButton from "@/components/favorites/FavoriteButton"
 import PhotoGallery from "@/components/cards/card_photoGallery"
 import useEntityLogo from "@/components/cards/useEntityLogo"
 
@@ -97,6 +98,8 @@ export default function UnifiedCard({
   reportTargetId = impressionTargetId,
   reportTargetType = "Blog",
   reportTargetURL = href,
+  favoriteTargetType = "",
+  favoriteTargetId = "",
   footer = null,
 }) {
   const { data: session } = useSession()
@@ -113,6 +116,7 @@ export default function UnifiedCard({
   const hasImpressionTarget = Number.isInteger(Number(impressionTargetId)) && Number(impressionTargetId) > 0
   const hasCommentTarget = Number.isInteger(Number(commentTargetId)) && Number(commentTargetId) > 0
   const hasReportTarget = Number.isInteger(Number(reportTargetId)) && Number(reportTargetId) > 0
+  const hasFavoriteTarget = Boolean(favoriteTargetType) && Number.isInteger(Number(favoriteTargetId)) && Number(favoriteTargetId) > 0
   const shouldShowImpressions = interactionVisibility ? interactionVisibility.impressions === true : showImpressions
   const shouldShowComments = interactionVisibility ? interactionVisibility.comments === true : showComments
   const shouldShowReport = interactionVisibility ? interactionVisibility.report === true : showReport
@@ -215,11 +219,12 @@ export default function UnifiedCard({
               <div className="absolute inset-0 bg-base-100/85" />
             </div>
           ) : null}
-          {(badge || date || headerActions) && (
+          {(badge || date || headerActions || hasFavoriteTarget) && (
             <div className="flex min-w-0 items-center justify-between gap-2 text-[11px] uppercase tracking-[0.12em] text-base-content/60">
               {badge ? <span className="badge badge-outline badge-sm shrink-0">{badge}</span> : <span />}
               <div className="flex min-w-0 items-center gap-2">
                 {date ? <time className="shrink-0 whitespace-nowrap text-right" dateTime={String(date)}>{formatDisplayDate(date)}</time> : null}
+                {hasFavoriteTarget ? <FavoriteButton targetType={favoriteTargetType} targetId={favoriteTargetId} label={headline} /> : null}
                 {headerActions}
               </div>
             </div>

@@ -184,6 +184,8 @@ export const ListingCardContent = ({
       badge="Listing"
       date={listing?.created}
       headerActions={<ReportButton targetType="Listing" targetId={listingId} targetURL={listingPath} />}
+      favoriteTargetType="Listing"
+      favoriteTargetId={listingId}
       price={listing?.price}
       priceActions={<AddToCartButton listing={listing} />}
       authorName={listingIdentity.title}

@@ -12,6 +12,7 @@
 import Image from "next/image"
 import Link from "next/link"
 import { formatLocation, venueHref } from "@/utils/venue-list"
+import FavoriteButton from "@/components/favorites/FavoriteButton"
 
 // One venue in the directory. Everything shown is plain text from the API, never HTML.
 export default function VenueCard({ venue }) {
@@ -36,6 +37,9 @@ export default function VenueCard({ venue }) {
               {href ? <Link href={href} className="link link-hover">{name}</Link> : name}
             </h3>
             {location ? <p className="text-sm text-base-content/70">{location}</p> : null}
+          </div>
+          <div className="ml-auto flex-none">
+            <FavoriteButton targetType="Venue" targetId={venue?.venueID} label={name} />
           </div>
         </div>
 
