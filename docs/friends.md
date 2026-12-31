@@ -3,7 +3,7 @@
 GitHub feature #265. Members send, accept and manage friend requests. The API side (endpoints, rules, database) is in the `tag-api`
 repo: `docs/friends-api.md`.
 
-This page grows story by story. It currently covers the Add friend button on profiles (story #532) and the Friends page (story #533).
+This page grows story by story. It currently covers the Add friend button on profiles (#532), the Friends page (#533) and friend notifications (#534).
 
 ## 1. How it works
 
@@ -74,6 +74,18 @@ This page grows story by story. It currently covers the Add friend button on pro
 9. **Hidden or banned members** (`HideFromPublic` or `MembershipBanned` set) never appear in any list.
 10. **Errors:** set the network to **Offline** and click an action: a red message appears and the lists are unchanged. With the API stopped, each list shows a red message and the page still renders.
 
+### I. Notifications (story #534)
+Use A and B in two browsers, both signed in, with the API restarted.
+1. As A send a request to B (B's profile, **Add friend**). Expected within a few seconds, with no reload: B's header **bell** shows a new count. Open it: **New friend request** with the text "<A's name> sent you a friend request." and the label **Friends**. A sees nothing new.
+2. Click the notice. Expected: you land on `/portal/user/friends`, and A is under **Requests for you**.
+3. As B click **Accept**. Expected: A's bell shows **Friend request accepted** with "<B's name> accepted your friend request."; B gets no extra notice.
+4. Check the database: `SELECT "UserID","Kind","Title","Body","Url" FROM "UserNotifications" WHERE "Kind" LIKE 'Friend%' ORDER BY 1 DESC;` shows one `FriendRequestReceived` row for B and one `FriendRequestAccepted` row for A, both with Url `/portal/user/friends`.
+5. **No notice for Decline, Cancel or Remove:** repeat the flow with each; the notice count in the table does not change.
+6. **Send again:** after a Cancel or Decline, A sends a new request. Expected: B gets a **new** notice (one per request, never two for the same request).
+7. **Offline member:** sign B out, send a request from A, sign B in. Expected: the notice is waiting in the bell (it appears on the next page load).
+8. **Names:** give A a preferred name containing `<b>` and a very long text. Expected: the notice shows plain text, short (cut at 80 characters), never bold.
+9. **Hidden, banned or blocked senders:** set A's `HideFromPublic` to true and click **Add friend** as A. Expected: the red message "Your profile must be visible to send friend requests." and no row or notice is created. Undo the change afterwards.
+
 ## 4. Code
 
 | Path | What it is |
@@ -89,6 +101,6 @@ Tests: `node --test utils/friends.test.js`.
 
 ## 5. Known limits (so far)
 
-- Only members with a published, non-hidden profile can be reached from a profile page.
-- Notifications, presence and the navbar list come in later stories (#534 to #536).
+- Only members with a published, non-hidden profile can be reached from a profile page, and members with a hidden profile cannot send requests.
+- Presence and the navbar list come in later stories (#535, #536).
 - The member directory (`/user`) still uses a relative server fetch and shows no members; it was not part of this story.
