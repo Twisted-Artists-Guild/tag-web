@@ -19,6 +19,8 @@ import { PanelLeft, Search, ShoppingCart } from "lucide-react"
 import { BROWSE_PANEL_ID, useLayout } from "./LayoutProvider"
 import { useCart } from "@/components/cart/CartContext"
 import { hasExplicitWarning, extractContentWarnings } from "@/components/social/ContentTags"
+import { useFavorites } from "@/components/favorites/FavoritesContext"
+import { navbarFavoriteGroups } from "@/utils/favorites"
 
 const ROWS_PER_SECTION = 6
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
@@ -33,17 +35,6 @@ const SEARCH_FIELDS = {
   listings: ["description", "title", "culture", "medium", "path", "artCategory"],
 }
 
-// Demo data: there is no favorites API yet, so removing one only lasts until reload
-const DEMO_FAVORITES = {
-  artists: [
-    { id: "fav-artist-twistedpassions", label: "TwistedPassions", href: "/artists/TwistedPassions" },
-  ],
-  artListings: [
-    { id: "fav-tiedye3", label: "TwistedPassions - tiedye3", href: "/artists/TwistedPassions/listings/tiedye3" },
-    { id: "fav-tiedye2", label: "TwistedPassions - tiedye2", href: "/artists/TwistedPassions/listings/tiedye2" },
-  ],
-}
-
 /** Browse panel: search, category chips, favorites, and featured listings, artists and events. */
 export default function LeftSidebar(props) {
   const artists = props.artists || []
@@ -56,7 +47,10 @@ export default function LeftSidebar(props) {
   const { data: session } = useSession()
   const router = useRouter()
   const [listings, setListings] = useState(props.listings || [])
-  const [favorites, setFavorites] = useState(DEMO_FAVORITES)
+  const [favoriteGroups, setFavoriteGroups] = useState([])
+  const [favoritesStatus, setFavoritesStatus] = useState("idle")
+  const { toggleFavorite, version: favoritesVersion } = useFavorites()
+  const signedIn = Boolean(session?.user)
   const [searchTerm, setSearchTerm] = useState("")
   const [activeFilter, setActiveFilter] = useState("-1")
   const searchInputRef = useRef(null)
@@ -85,6 +79,29 @@ export default function LeftSidebar(props) {
       cancelled = true
     }
   }, [api_url, isLeftSidebarVisible, shouldFetchListings])
+
+  // Favorites load when a member is signed in, and again after every star is changed anywhere on the page
+  useEffect(() => {
+    if (!signedIn) return undefined
+    let cancelled = false
+    ;(async () => {
+      try {
+        const res = await fetch("/api/favorites/seed-navbar", { cache: "no-store" })
+        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
+        const data = await res.json()
+        if (!cancelled) {
+          setFavoriteGroups(navbarFavoriteGroups(data))
+          setFavoritesStatus("ready")
+        }
+      } catch (error) {
+        console.error("Error loading favorites:", error)
+        if (!cancelled) setFavoritesStatus("error")
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [signedIn, favoritesVersion])
 
   // The header's search button opens this panel and focuses the field
   useEffect(() => {
@@ -117,27 +134,21 @@ export default function LeftSidebar(props) {
     {
       id: "tag-favorites-title",
       title: "Your favorites",
-      groups: session?.user ? [
-        { key: "artists", title: "Artists", media: "avatar" },
-        { key: "artListings", title: "Art listings", media: "thumb" },
-      ].map((group) => ({
+      groups: signedIn ? favoriteGroups.map((group) => ({
         key: group.key,
         title: group.title,
-        rows: favorites[group.key].map((favorite) => ({
-          key: favorite.id,
+        rows: group.rows.map((favorite) => ({
+          key: favorite.key,
           href: favorite.href,
-          title: favorite.label,
-          media: { kind: group.media },
+          title: favorite.title,
+          media: favorite.media,
           action: (
             <button
               type="button"
               className="tag-row__action"
-              onClick={() => setFavorites((current) => ({
-                ...current,
-                [group.key]: current[group.key].filter((item) => item.id !== favorite.id),
-              }))}
-              aria-label={`Unsubscribe from ${favorite.label}`}
-              title="Unsubscribe"
+              onClick={() => toggleFavorite(favorite.targetType, favorite.targetId, false)}
+              aria-label={`Remove ${favorite.title} from favorites`}
+              title="Remove from favorites"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                 <path d="M6 6l12 12M18 6L6 18" />
@@ -287,6 +298,13 @@ export default function LeftSidebar(props) {
               ))}
             </div>
           )}
+
+          {signedIn && favoritesStatus === "error" ? (
+            <p role="alert" className="tag-panel__section text-xs text-error">Could not load your favorites right now. They will appear again on the next page load.</p>
+          ) : null}
+          {signedIn && favoritesStatus === "ready" && favoriteGroups.length === 0 ? (
+            <p className="tag-panel__section text-xs text-base-content/60">No favorites yet. Tap the star on an artist, listing, venue or event to save it here.</p>
+          ) : null}
 
           {sections.map((section) => {
             const groups = section.groups.filter((group) => group.rows.length)

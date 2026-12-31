@@ -2,6 +2,7 @@ import Link from "next/link"
 import { useRouter } from "next/router"
 import { useEffect, useState } from "react"
 import TagSEO from "@/components/TagSEO"
+import FavoriteButton from "@/components/favorites/FavoriteButton"
 import { buildMonthGrid, eventHref, monthKey, monthRange, parseMonth, shiftMonth } from "@/utils/event-discovery"
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
@@ -51,8 +52,9 @@ export default function EventsCalendar() {
             <div className="text-xs font-semibold">{cell.day}</div>
             <ul className="space-y-1">
               {cell.items.slice(0, 3).map((item) => (
-                <li key={`${item.eventID}-${item.occurrenceID ?? "x"}`}>
-                  <Link href={eventHref(item)} className="block truncate rounded bg-primary/10 px-1 text-xs hover:bg-primary/20" title={item.title}>{item.title}</Link>
+                <li key={`${item.eventID}-${item.occurrenceID ?? "x"}`} className="flex items-center gap-0.5">
+                  <Link href={eventHref(item)} className="block min-w-0 flex-1 truncate rounded bg-primary/10 px-1 text-xs hover:bg-primary/20" title={item.title}>{item.title}</Link>
+                  <FavoriteButton targetType="Event" targetId={item.eventID} label={item.title} className="shrink-0" />
                 </li>
               ))}
               {cell.items.length > 3 && <li className="text-xs">+{cell.items.length - 3} more</li>}

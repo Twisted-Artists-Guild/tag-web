@@ -330,6 +330,8 @@ const ArtistCard = ({
 			reportTargetId={artistId}
 			reportTargetType="Artist"
 			reportTargetURL={artistHref}
+			favoriteTargetType="Artist"
+			favoriteTargetId={artistId}
 			interactionVisibility={{
 				impressions: showReactions,
 				comments: false,

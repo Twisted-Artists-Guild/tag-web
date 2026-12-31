@@ -14,6 +14,7 @@ import Link from "next/link"
 import Image from "next/image"
 import { useState } from "react"
 import ContentTags, { hasExplicitWarning, extractContentWarnings } from "@/components/social/ContentTags"
+import FavoriteButton from "@/components/favorites/FavoriteButton"
 import { getIdentityGlowStyle } from "@/utils/identityGlow"
 
 const getSafeArtistImageSrc = (artist) => {
@@ -38,8 +39,11 @@ const ArtistCardSmall = ({ artist }) => {
 
   return (
     <div
-      className="card lg:card-side bg-base-100 shadow-xl hover:shadow-2xl transition-all duration-300 ease-in-out w-full max-w-2xl border border-base-300 rounded-box group"
+      className="card lg:card-side bg-base-100 shadow-xl hover:shadow-2xl transition-all duration-300 ease-in-out w-full max-w-2xl border border-base-300 rounded-box group relative"
     >
+      <div className="absolute right-2 top-2 z-10">
+        <FavoriteButton targetType="Artist" targetId={artist?.artistID || artist?.artistid || artist?.artistId} label={artist?.title} />
+      </div>
       {/* Wrap the main content (excluding social icons) with Link */}
       <Link href={`/artists/${artist.path}`} passHref className="flex grow cursor-pointer relative">
         <figure className="p-1 shrink-0 relative">
