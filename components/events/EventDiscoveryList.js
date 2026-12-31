@@ -1,4 +1,5 @@
 import Link from "next/link"
+import FavoriteButton from "@/components/favorites/FavoriteButton"
 import { useEffect, useState } from "react"
 import {
   DISCOVERY_PAGE_SIZE,
@@ -74,7 +75,10 @@ export default function EventDiscoveryList({ filters, onFiltersChange, showFilte
         {state.items.map((item) => (
           <li key={`${item.eventID}-${item.occurrenceID ?? "x"}`} className="card bg-base-100 border border-base-300 shadow-sm">
             <div className="card-body">
-              <p className="text-sm text-primary font-semibold">{formatWhen(item)}</p>
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-sm text-primary font-semibold">{formatWhen(item)}</p>
+                <FavoriteButton targetType="Event" targetId={item.eventID} label={item.title} />
+              </div>
               <h3 className="card-title"><Link href={eventHref(item)} className="hover:underline">{item.title}</Link></h3>
               <p className="text-sm text-base-content/70">{formatLocation(item)}</p>
               {item.artistName && <p className="text-sm">By {item.artistName}</p>}
