@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { friendListUrl, friendName, friendProfileHref, friendsErrorMessage, pageCount, FRIEND_PAGE_SIZE } from "@/utils/friends"
+import { presenceLabel } from "@/utils/presence"
 
 /**
  * One paged list of the Friends page: friends, incoming requests or outgoing requests. `actions` are the buttons shown on each row;
@@ -55,6 +56,9 @@ export default function FriendList({ kind, title, emptyText, actions, onAction, 
                 <div className="min-w-0">
                   {href ? <Link href={href} className="link link-hover font-medium break-words">{name}</Link> : <span className="font-medium break-words">{name}</span>}
                   {item.username ? <span className="ml-2 text-sm text-base-content/60">@{item.username}</span> : null}
+                  {presenceLabel(item) ? (
+                    <span className={`ml-2 badge badge-sm ${item.online === true ? "badge-success" : "badge-ghost"}`}>{presenceLabel(item)}</span>
+                  ) : null}
                 </div>
                 <div className="flex gap-2">
                   {actions.map((action) => (

@@ -3,7 +3,7 @@
 GitHub feature #265. Members send, accept and manage friend requests. The API side (endpoints, rules, database) is in the `tag-api`
 repo: `docs/friends-api.md`.
 
-This page grows story by story. It currently covers the Add friend button on profiles (#532), the Friends page (#533) and friend notifications (#534).
+This page grows story by story. It currently covers the Add friend button on profiles (#532), the Friends page (#533), friend notifications (#534) and presence (#535).
 
 ## 1. How it works
 
@@ -86,21 +86,36 @@ Use A and B in two browsers, both signed in, with the API restarted.
 8. **Names:** give A a preferred name containing `<b>` and a very long text. Expected: the notice shows plain text, short (cut at 80 characters), never bold.
 9. **Hidden, banned or blocked senders:** set A's `HideFromPublic` to true and click **Add friend** as A. Expected: the red message "Your profile must be visible to send friend requests." and no row or notice is created. Undo the change afterwards.
 
+### J. Presence: online and last seen (story #535)
+Run `tag-api\sql_scripts\450_user_last_seen.sql` on your local database first (safe to run twice) and restart the API. A and B must be friends.
+1. As B sign in and keep any page open. Open the browser developer tools, **Network** tab, filter `heartbeat`. Expected: a `POST /api/presence/heartbeat` request right after the page loads, then one **every minute**. Each answers 200 with `{"recorded":true}` or `{"recorded":false}`.
+2. Check the database: `SELECT "UserID","LastSeenAt" FROM "Users" WHERE "UserID" = <B id>;` shows a recent time that moves about once a minute (not on every request).
+3. As A open **Friends** (`/portal/user/friends`). Expected: B under **Your friends** has a green **Online** badge.
+4. **Last seen:** close B's browser, wait 6 minutes (or set `"LastSeenAt"` to 10 minutes ago in SQL) and reload A's Friends page. Expected: B shows a grey "Last seen 10 minutes ago" badge. A friend who never signed in since the update has no badge.
+5. **Hidden tab:** in B's browser switch to another tab for 2 minutes. Expected: no heartbeats while the tab is hidden; one is sent as soon as you come back.
+6. **Signed out:** sign B out. Expected: no more heartbeat requests.
+7. **Only friends can see it:** as a third member C (not a friend), `fetch('/api/friends/presence').then(r=>r.json())` returns an empty list, and C's incoming/outgoing request lists show no online or last-seen data. As A the same call lists B with `online` and `lastSeenAt`.
+8. **Privacy:** `fetch('/api/user-details/by-username/<B username>').then(r=>r.json())` and `fetch('/api/user-details/<B id>').then(r=>r.json())` must **not** contain `lastSeenAt`.
+9. **Banned:** set B's `MembershipBanned` to true. Expected: B's heartbeat answers 404, and A no longer sees B. Undo it afterwards.
+
 ## 4. Code
 
 | Path | What it is |
 |---|---|
 | `utils/friends.js` (+ `.test.js`) | Pure helpers: status URL, request builder (no caller id), optimistic status, which buttons to show, error messages. |
 | `components/friends/FriendButton.js` | The profile control. Loads `GET /api/friends/status/{id}`, runs the actions. |
-| `components/friends/FriendList.js` | One paged list of the Friends page (friends, incoming or outgoing). |
+| `components/friends/FriendList.js` | One paged list of the Friends page (friends, incoming or outgoing). Friends show an Online / Last seen badge. |
+| `components/friends/PresenceHeartbeat.js` | Mounted in `pages/_app.js`. Sends the heartbeat every minute while signed in and the tab is visible. |
+| `utils/presence.js` (+ `.test.js`) | When to send a heartbeat and the Online / Last seen label. |
 | `pages/portal/user/friends/index.js` | The Friends page (signed-in members only, checked on the server). |
 | `components/portal/UserContextNav.js` | The **Friends** navigation entry. |
 | `pages/user/[slug]/index.js` | Shows the control; loads the member with `serverFetch`. |
 
-Tests: `node --test utils/friends.test.js`.
+Tests: `node --test utils/friends.test.js utils/presence.test.js`.
 
 ## 5. Known limits (so far)
 
 - Only members with a published, non-hidden profile can be reached from a profile page, and members with a hidden profile cannot send requests.
-- Presence and the navbar list come in later stories (#535, #536).
+- Online means "a heartbeat in the last 5 minutes", so a member can show online for up to 5 minutes after closing the site. There is no way to hide your online status yet.
+- The navbar list of online friends comes in story #536.
 - The member directory (`/user`) still uses a relative server fetch and shows no members; it was not part of this story.
