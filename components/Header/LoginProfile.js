@@ -150,13 +150,13 @@ function mapLinkedVenueToContext(venue) {
   }
 }
 
-function mapRoleToContext(roleName, sessionUser) {
+function mapRoleToContext(roleName, sessionUser, uploadedImage = "") {
   const normalizedRole = String(roleName || "").toLowerCase()
   return {
     id: `role-${normalizedRole}`,
     label: `TAG ${normalizedRole.charAt(0).toUpperCase()}${normalizedRole.slice(1)}`,
     type: normalizedRole,
-    avatarUrl: sessionUser?.image || "",
+    avatarUrl: uploadedImage || sessionUser?.image || "",
     color: RESERVED_ROLE_COLORS[normalizedRole] || getDefaultContextColor(normalizedRole),
     unreadCount: 0,
     needsAttention: false,
@@ -301,8 +301,8 @@ export default function LoginProfile({
     const roleList = Array.isArray(session?.user?.roles) ? session.user.roles : []
     return ROLE_CONTEXT_ORDER
       .filter((roleName) => roleList.includes(roleName))
-      .map((roleName) => mapRoleToContext(roleName, session?.user))
-  }, [session])
+      .map((roleName) => mapRoleToContext(roleName, session?.user, activeUserProfileImage))
+  }, [session, activeUserProfileImage])
 
   const artistWorkspaces = useMemo(() => {
     const workspaces = new Map()

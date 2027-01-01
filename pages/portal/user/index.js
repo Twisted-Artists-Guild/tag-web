@@ -8,6 +8,7 @@ import TagSEO from "@/components/TagSEO"
 import { authOptions } from "@/pages/api/auth/[...nextauth]"
 import serverFetch from "@/libs/serverFetch"
 import { fetchJsonWithSession } from "@/utils/venue-form"
+import { useUserAvatar } from "@/hooks/useCurrentUserAvatar"
 
 const ROLE_META = {
 	admin: { label: "Admin", badge: "badge-error", icon: "🛡️" },
@@ -179,6 +180,7 @@ function renderModuleBody(moduleKey, context) {
 }
 
 export default function UserIndexPage({ sessionUser, apiSnapshot }) {
+	const avatarSrc = useUserAvatar({ userId: sessionUser?.id, sessionImage: sessionUser?.image, fallback: "" })
 	const pageMetaData = {
 		title: "My Dashboard",
 		description: "User account dashboard.",
@@ -255,10 +257,10 @@ export default function UserIndexPage({ sessionUser, apiSnapshot }) {
 			<div className="max-w-5xl mx-auto space-y-6">
 				<div className="card bg-base-100 shadow-lg">
 					<div className="card-body flex-row items-center gap-4 flex-wrap">
-						{sessionUser?.image && (
+						{avatarSrc && (
 							<div className="avatar">
 								<div className="w-16 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2">
-									<Image src={sessionUser.image} alt={sessionUser.name || "Avatar"} width={64} height={64} />
+									<Image src={avatarSrc} alt={sessionUser?.name || "Avatar"} width={64} height={64} />
 								</div>
 							</div>
 						)}
