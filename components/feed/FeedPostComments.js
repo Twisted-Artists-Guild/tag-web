@@ -18,6 +18,7 @@ import { getIdentityGlowStyle } from '@/utils/identityGlow';
 import ContextSwitcher from '@/components/Header/ContextSwitcher';
 import { getCommentAuthorContext } from '@/hooks/useComments';
 import { useEntityProfileImage } from '@/hooks/useEntityProfileImage';
+import useCurrentUserAvatar from '@/hooks/useCurrentUserAvatar';
 
 function getStoredActiveContext() {
     if (typeof window === "undefined") return null;
@@ -58,7 +59,8 @@ export default function FeedPostComments({ comments, commentsLoading, commentsEr
     const savedActiveAvatarUrl = typeof window !== "undefined"
         ? window.localStorage.getItem("tag:activeContextAvatarUrl")
         : "";
-    const composerAvatarSrc = activeContext?.avatarUrl || savedActiveAvatarUrl || session?.user?.image || '/blank_image.png';
+    const userAvatar = useCurrentUserAvatar("/blank_image.png");
+    const composerAvatarSrc = activeContext?.avatarUrl || savedActiveAvatarUrl || userAvatar;
     const composerIdentity = activeContext || {
         id: session?.user?.id,
         type: "user",
