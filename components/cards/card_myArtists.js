@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { useState } from "react"
+import { useUserAvatar } from "@/hooks/useCurrentUserAvatar"
 
 import ArtistCard from "@/components/cards/card_artist"
 import SocialComments from "@/components/social/Comments"
@@ -10,7 +11,7 @@ function SectionHeading({ children }) {
 	return <h2 className="text-xs font-semibold text-base-content/50 uppercase tracking-widest">{children}</h2>
 }
 
-function buildCommentsUser(sessionUser) {
+function buildCommentsUser(sessionUser, avatarUrl) {
 	if (!sessionUser) {
 		return null
 	}
@@ -19,7 +20,7 @@ function buildCommentsUser(sessionUser) {
 		id: sessionUser.id,
 		username: sessionUser.email || sessionUser.name || "user",
 		displayName: sessionUser.name || sessionUser.email || "User",
-		avatarUrl: sessionUser.image || "/images/default-avatar.png",
+		avatarUrl,
 		isAdmin: Array.isArray(sessionUser.roles) && sessionUser.roles.includes("admin"),
 	}
 }
@@ -38,7 +39,8 @@ export default function CardMyArtists({
 	showComments = false,
 }) {
 	const [artistCardSize, setArtistCardSize] = useState("medium")
-	const commentsUser = buildCommentsUser(sessionUser)
+	const userAvatar = useUserAvatar({ userId: sessionUser?.id, sessionImage: sessionUser?.image })
+	const commentsUser = buildCommentsUser(sessionUser, userAvatar)
 
 	return (
 		<div className="card bg-base-100 border border-base-300 shadow">
